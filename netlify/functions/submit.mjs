@@ -897,7 +897,6 @@ var DK = ["lukas", "eimantas", "edgaras"];
 var bad = (m, s = 400) => Response.json({ error: m }, { status: s });
 var submit_default = async (req) => {
   const pin = Netlify.env.get("TEAM_PIN");
-  if (!pin) return bad("nopin", 503);
   if (+(req.headers.get("content-length") || 0) > 2e4) return bad("size");
   let b;
   try {
@@ -905,13 +904,33 @@ var submit_default = async (req) => {
   } catch {
     return bad("json");
   }
-  if (String(b.pin || "") !== pin) return bad("pin", 401);
+  if (!b || typeof b !== "object") return bad("json");
   const { st, n, d, t, c, g } = b;
   if (!SK.includes(st) || !DK.includes(d) || !Number.isInteger(n) || n < 1 || n > 6 || !(t > 45 && t < 900) || !Number.isInteger(c) || c < 0 || c > 99) return bad("data");
   if (!Array.isArray(g) || g.length < 20 || g.length > 252 || !g.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => Number.isFinite(x) && Math.abs(x) < 6e3))) return bad("ghost");
-  const key = `r/${st}/${n}/${d}/${Math.round(t * 1e3)}/${c}/${Date.now()}`;
-  await getStore({ name: "scores", consistency: "strong" }).setJSON(key, { g });
-  return Response.json({ ok: true, k: key });
+  const team = !b.pub;
+  if (team && (!pin || String(b.pin || "") !== pin)) return bad("pin", 401);
+  if (t > 60 && t < 240 && Math.abs(g.length - t) > 12 + t * 0.25) return bad("ghost");
+  for (let i = 1; i < g.length - 1; i++) if (g[i][0] - g[i - 1][0] > 65) return bad("ghost");
+  if (g[g.length - 1][0] < 2700) return bad("ghost");
+  const store = getStore({ name: "scores", consistency: "strong" }), base = `${st}/${n}/${d}/${Math.round(t * 1e3)}/${c}/${Date.now()}`;
+  if (team) {
+    await store.setJSON("r/" + base, { g });
+    return Response.json({ ok: true });
+  }
+  const name = String(b.name || "").normalize("NFC").trim().replace(/\s+/g, " "), low = (s) => s.toLowerCase();
+  if (!/^[\p{L}\p{N} ._-]{2,16}$/u.test(name) || !/[\p{L}\p{N}]/u.test(name)) return bad("name");
+  if (DK.includes(low(name).replace(/[ ._-]/g, ""))) return bad("taken", 409);
+  const { blobs } = await store.list({ prefix: `p/${st}/` });
+  if (blobs.some((x) => {
+    try {
+      return low(decodeURIComponent(x.key.split("/")[7] || "")) === low(name);
+    } catch {
+      return false;
+    }
+  })) return bad("taken", 409);
+  await store.setJSON(`p/${base}/${encodeURIComponent(name)}`, { g });
+  return Response.json({ ok: true });
 };
 export const config = { path: "/api/submit", method: "POST", rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] } };
 export {

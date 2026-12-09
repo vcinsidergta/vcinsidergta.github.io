@@ -894,26 +894,34 @@ var getStore = (input, options) => {
 // fsrc/scores.mjs
 var SK = ["trakai", "vilnius", "moletai", "pajuris"];
 var DK = ["lukas", "eimantas", "edgaras"];
+var OLD = { lukas: "Lukas", eimantas: "Eimantas", edgaras: "Edgaras" };
 var parse = (k) => {
   const p = k.split("/");
-  if (p.length !== 7) return null;
-  const r = { k, st: p[1], n: +p[2], d: p[3], t: +p[4] / 1e3, c: +p[5], at: +p[6] };
+  if (p.length !== 7 && p.length !== 8) return null;
+  let name;
+  try {
+    name = p[7] ? decodeURIComponent(p[7]) : OLD[p[3]];
+  } catch {
+    return null;
+  }
+  const r = { k, st: p[1], n: +p[2], d: p[3], t: +p[4] / 1e3, c: +p[5], at: +p[6], name };
   return SK.includes(r.st) && DK.includes(r.d) && r.t > 0 ? r : null;
 };
 var scores_default = async (req) => {
   const store = getStore({ name: "scores", consistency: "strong" }), key = new URL(req.url).searchParams.get("ghost");
+  const pre = new URL(req.url).searchParams.get("b") === "p" ? "p/" : "r/";
   const h = { "cache-control": "no-store" };
   if (key) {
     if (!parse(key)) return Response.json({ error: "key" }, { status: 400 });
     const v = await store.get(key, { type: "json" });
     return v ? Response.json(v, { headers: h }) : Response.json({ error: "n\u0117ra" }, { status: 404 });
   }
-  const { blobs } = await store.list({ prefix: "r/" }), best = {};
+  const { blobs } = await store.list({ prefix: pre }), best = {};
   let runs = {};
   for (const b of blobs) {
     const r = parse(b.key);
     if (!r) continue;
-    const id = r.st + r.n + r.d;
+    const id = r.st + r.n + "|" + String(r.name).toLowerCase();
     runs[id] = (runs[id] || 0) + 1;
     if (!best[id] || r.t < best[id].t) best[id] = r;
   }

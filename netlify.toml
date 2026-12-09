@@ -1,6 +1,8 @@
 [build]
   publish = "public"
   command = "echo ok"
+[build.environment]
+  NODE_VERSION = "24"
 [functions]
   directory = "netlify/functions"
 [[headers]]

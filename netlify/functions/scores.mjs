@@ -897,7 +897,7 @@ var DK = ["lukas", "eimantas", "edgaras"];
 var OLD = { lukas: "Lukas", eimantas: "Eimantas", edgaras: "Edgaras" };
 var parse = (k) => {
   const p = k.split("/");
-  if (p.length !== 7 && p.length !== 8) return null;
+  if (p.length < 7 || p.length > 9) return null;
   let name;
   try {
     name = p[7] ? decodeURIComponent(p[7]) : OLD[p[3]];

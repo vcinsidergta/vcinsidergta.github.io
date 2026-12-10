@@ -1,3 +1,6 @@
+// fsrc/submit.mjs
+import { createHash } from "node:crypto";
+
 // node_modules/@netlify/runtime-utils/dist/main.js
 var getString = (input) => typeof input === "string" ? input : JSON.stringify(input);
 var base64Decode = globalThis.Buffer ? (input) => Buffer.from(input, "base64").toString() : (input) => atob(input);
@@ -906,7 +909,7 @@ var submit_default = async (req) => {
   }
   if (!b || typeof b !== "object") return bad("json");
   const { st, n, d, t, c, g } = b;
-  if (!SK.includes(st) || !DK.includes(d) || !Number.isInteger(n) || n < 1 || n > 6 || !(t > 45 && t < 900) || !Number.isInteger(c) || c < 0 || c > 99) return bad("data");
+  if (!SK.includes(st) || !DK.includes(d) || !Number.isInteger(n) || n < 1 || n > 6 || !(t > 45 && t < 900) || !Number.isInteger(c) || c < -1 || c > 99) return bad("data");
   if (!Array.isArray(g) || g.length < 20 || g.length > 252 || !g.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => Number.isFinite(x) && Math.abs(x) < 6e3))) return bad("ghost");
   const team = !b.pub;
   if (team && (!pin || String(b.pin || "") !== pin)) return bad("pin", 401);
@@ -921,16 +924,22 @@ var submit_default = async (req) => {
   const name = String(b.name || "").normalize("NFC").trim().replace(/\s+/g, " "), low = (s) => s.toLowerCase();
   if (!/^[\p{L}\p{N} ._-]{2,16}$/u.test(name) || !/[\p{L}\p{N}]/u.test(name)) return bad("name");
   if (DK.includes(low(name).replace(/[ ._-]/g, ""))) return bad("taken", 409);
-  const { blobs } = await store.list({ prefix: `p/${st}/` });
-  if (blobs.some((x) => {
+  const uid = /^[a-f0-9]{24}$/.test(b.uid) ? createHash("sha256").update(b.uid).digest("hex").slice(0, 12) : "x";
+  const { blobs } = await store.list({ prefix: "p/" });
+  const mine = blobs.map((x) => x.key.split("/")).filter((q) => {
     try {
-      return low(decodeURIComponent(x.key.split("/")[7] || "")) === low(name);
+      return q[7] && low(decodeURIComponent(q[7])) === low(name);
     } catch {
       return false;
     }
-  })) return bad("taken", 409);
-  await store.setJSON(`p/${base}/${encodeURIComponent(name)}`, { g });
-  return Response.json({ ok: true });
+  });
+  const own = mine.filter((q) => q[8] && q[8] !== "x");
+  if (own.length && !own.some((q) => q[8] === uid)) return bad("taken", 409);
+  const same = mine.filter((q) => q[1] === st && +q[2] === n), ms = Math.round(t * 1e3);
+  if (same.some((q) => +q[4] <= ms)) return Response.json({ ok: true, best: false });
+  await store.setJSON(`p/${base}/${encodeURIComponent(name)}/${uid}`, { g });
+  for (const q of same) await store.delete(q.join("/"));
+  return Response.json({ ok: true, best: true });
 };
 export const config = { path: "/api/submit", method: "POST", rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] } };
 export {

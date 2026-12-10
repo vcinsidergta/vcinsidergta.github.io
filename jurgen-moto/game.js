@@ -1115,7 +1115,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__man)return;let dt=M
 function tick(dt){
  if(G.slow>0){G.slow-=dt;if(!MP.race)dt*=.28}
  TIME.value+=dt;const P=bikes[G.drv],O=bikes[oppId()];mpTick(dt);
- if(G.state=='count'){const o=Math.ceil(G.cd);G.cd-=dt;const c=Math.ceil(G.cd);if(c!==G.cdN&&c<=3&&c>0){G.cdN=c;toast(String(c),'cd');sfx('beep')}if(G.cd<=0){G.state='ride';toast('Gazas!','cd go2');sfx('go')}}
+ if(G.state=='count'){const o=Math.ceil(G.cd);G.cd-=dt;const c=Math.ceil(G.cd);if(c!==G.cdN&&c<=3&&c>0){G.cdN=c;toast(String(c),'cd');sfx('beep')}if(G.cd<=0){G.state='ride';countStart();toast('Gazas!','cd go2');sfx('go')}}
  const i=G.state=='ride'?(window.__bot?window.__bot(B):readInput()):{steer:0,gas:G.state=='count'?readInput().gas:0,brake:0};
  if(G.state=='ride'){
   if(B.crash>0){B.t+=dt;B.crash-=dt;const f=crashFx;f.t+=dt;f.v=Math.max(0,f.v-dt*14);B.s+=f.v*Math.cos(f.psi)*dt;B.x=clamp(B.x+f.v*Math.sin(f.psi)*dt,-11,11);B.v=f.v;if(B.crash<=0){endWreck(bikes[G.drv]);camS.init=false;B.x=B.bus?1.6:1.75;B.psi=0;B.lean=0;B.sf=0;B.v=9;B.wob=0;B.inv=2.2;crashFx=null}}
@@ -1174,7 +1174,9 @@ async function flushQ(){if(!ONLINE||!QU.length)return;net('Siunčiamas laikas…
   if(!res.ok&&res.status!=400){net('Laiko išsiųsti nepavyko.');return}
   QU.shift();saveQ();if(res.status==400){net('Šis laikas lentelei netinka.');if(!QU.length)return;continue}if(res.ok)try{kept=(await res.json()).best===false}catch(e){}}
  board=null;bB=team()?'r':'p';const b=await loadBoard();const me=b&&b.filter(x=>x.st==G.stage&&x.n==G.n).sort((x,y)=>x.t-y.t).findIndex(x=>x.name.toLowerCase()==who().toLowerCase()&&x.n==G.n);net(me>=0?(kept?'Lentelėje lieka geresnis tavo laikas. ':'Įkelta! ')+(me+1)+' vieta: '+STAGES[G.stage].name+', '+plural(G.n)+'.':'Įkelta į lentelę.')}
-function submitRun(t){net('');$('#rNet').hidden=!ONLINE;if(!ONLINE)return;const pub=!team()&&!MP.race;QU.push({pub,name:pub?NAME:RIDERS[G.drv].n,st:G.stage,n:G.n,d:G.drv,t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),g:(ghostRec.length>250?[...ghostRec.slice(0,249),ghostRec[ghostRec.length-1]]:ghostRec).map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});saveQ();flushQ()}
+// kiekvienas startas skaičiuojamas, net jei neužbaigtas
+function countStart(){G.sid=null;if(!ONLINE)return;const pub=!team()&&!MP.race;if(pub&&!NAME)return;const me=G.sid={ok:0};rpc('jm_start',{b:{pub,name:NAME,pin:PIN,st:G.stage,n:G.n,d:G.drv}}).then(r=>{if(r.ok)me.ok=1}).catch(()=>{})}
+function submitRun(t){net('');$('#rNet').hidden=!ONLINE;if(!ONLINE)return;const pub=!team()&&!MP.race;QU.push({pub,s:G.sid&&G.sid.ok?1:0,name:pub?NAME:RIDERS[G.drv].n,st:G.stage,n:G.n,d:G.drv,t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),g:(ghostRec.length>250?[...ghostRec.slice(0,249),ghostRec[ghostRec.length-1]]:ghostRec).map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});saveQ();flushQ()}
 async function loadBoard(){try{const r=await rpc('jm_board',{b:bB});if(!r.ok)throw 0;board=(await r.json()).rows.filter(x=>SK.includes(x.st)&&DK.includes(x.d)&&x.n>=1&&x.n<=6&&x.t>0&&typeof x.name=='string');return board}catch(e){board=null;return null}}
 async function openBoard(){if(!team())bB='p';$('#bdE').hidden=!PIN;bS=bS??'';G.state='menu';show('board');drawBoard();$('#bdM').textContent='Kraunama…';await loadBoard();drawBoard();if(QU.length&&PIN)flushQ()}
 function drawBoard(){$('#bdB').hidden=!team();for(const b of $('#bdB').children){b.setAttribute('aria-pressed',b.dataset.b==bB);b.onclick=async()=>{bB=b.dataset.b;board=null;await loadBoard();drawBoard()}}const chip=(el,list,cur,set)=>{el.textContent='';for(const[v,t]of list){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',v==cur);b.onclick=()=>{set(v);drawBoard()};el.append(b)}};

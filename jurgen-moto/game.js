@@ -883,7 +883,7 @@ const putRec=(st,n,d,r)=>{const o=DB[st+n]||(DB[st+n]={});if(!o[d]||r.t<o[d].t){
 const SK=['trakai','vilnius','moletai','pajuris'],DK=['lukas','eimantas','edgaras','britva','street','enduro','coper'];
 function encode(st,n,d,r){const m=Math.min(250,r.g.length),u=new Uint8Array(8+m*3);u[0]=SK.indexOf(st);u[1]=n;u[2]=DK.indexOf(d);const ms=Math.round(r.t*1000);u[3]=ms&255;u[4]=ms>>8&255;u[5]=ms>>16&255;u[6]=m;for(let i=0;i<m;i++){const s=Math.round(r.g[i][0]*10);u[8+i*3]=s&255;u[9+i*3]=s>>8;u[10+i*3]=Math.round(r.g[i][1]*8)+128}let x=7;for(let i=8;i<u.length;i++)x=(x*31+u[i])&255;u[7]=x;return'DPV1.'+btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')}
 function decode(s){try{const m=/DPV1\.([\w-]+)/.exec(s.replace(/\s/g,''));if(!m)return null;const u=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));let x=7;for(let i=8;i<u.length;i++)x=(x*31+u[i])&255;if(x!==u[7]||!SK[u[0]]||!DK[u[2]]||u[1]<1||u[1]>6||u.length<8+u[6]*3)return null;const g=[];for(let i=0;i<u[6];i++)g.push([(u[8+i*3]+u[9+i*3]*256)/10,(u[10+i*3]-128)/8]);const t=(u[3]|u[4]<<8|u[5]<<16)/1000;if(!(t>10&&t<1000)||g.length<3)return null;return{st:SK[u[0]],n:u[1],d:DK[u[2]],r:{t,g}}}catch(e){return null}}
-const fmt=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1).replace('.',',')};
+const fmt=t=>{t=Math.round(t*10)/10;const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1).replace('.',',')};
 // ---------- susidūrimai, nuolaužos, ugnis ----------
 let wrecks=[],spk=null,fxs=[],skid=null,flashL=null,skN=0,skLast=null;
 function initFx(){

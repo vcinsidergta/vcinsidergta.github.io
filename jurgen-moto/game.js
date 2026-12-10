@@ -839,7 +839,7 @@ function readInput(){const k=inp.keys,ks=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft
 const newB=()=>({s:10,x:1.75,v:0,psi:0,lean:0,sf:0,gas:0,t:0,hic:5,kick:0,inv:0,crash:0,off:false,near:{},wob:0,shake:0,crashes:0});
 let B=newB();
 // v – maks. greitis, a – pagreitis, g – sukibimas, r – vikrumas
-const CH={lukas:{v:1.05,a:1.04,g:1,r:.92},eimantas:{v:.96,a:1.1,g:1.2,r:1.5},edgaras:{v:.86,a:.74,g:.92,r:.62},britva:{v:1.08,a:1.12,g:.98,r:.95},street:{v:1.02,a:1.1,g:1.06,r:1.15},enduro:{v:.95,a:1.06,g:1.05,r:1.2,o:.4},coper:{v:1,a:.96,g:.92,r:.72,w:.7}},CH0={v:1,a:1,g:1,r:1};
+const CH={lukas:{v:1.08,a:1.12,g:1,r:.92},eimantas:{v:.96,a:1.1,g:1.2,r:1.5},edgaras:{v:.86,a:.74,g:.92,r:.62},britva:{v:1.08,a:1.12,g:.98,r:.95},street:{v:1.08,a:1.12,g:1.06,r:1.15},enduro:{v:1.08,a:1.12,g:1.05,r:1.2,o:.4},coper:{v:1.08,a:1.12,g:.92,r:.72,w:.7}},CH0={v:1,a:1,g:1,r:1};
 function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i={...i,gas:0}} // n – alaus kiekis
  const D=n/6;b.t+=dt;
  // girtumas: vėluojantis vairas, siūbavimas, žagsulys

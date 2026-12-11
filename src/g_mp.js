@@ -16,8 +16,8 @@ async function mpMsg(o){switch(o.t){
  case'fin':MP.fin[o.id]={t:o.time,c:o.c};if(o.id!=G.drv&&MP.race)toast(((MP.m.find(q=>q.id==o.id)||{}).nm||VEH[o.id])+' finišavo','ok');mpStand();break;
  case'gone':if(MP.peers[o.id]){endWreck(bikes[o.id]);delete MP.peers[o.id]}break;
  case'sig':vSig(o.from,o.data);break}}
-const mpLane=id=>({lukas:1.9,eimantas:.2,edgaras:-2,britva:3.5})[id];
-function mpWaitMsg(){const w=MP.m.filter(q=>q.race&&!q.ready).map(q=>RIDERS[q.id].n);$('#dHint').textContent=w.length?'Dar geria: '+w.join(', '):'Tuoj startas!'}
+const mpLane=id=>({lukas:1.9,eimantas:.2,edgaras:-2,britva:3.5,street:2.7,enduro:1.05,coper:-.6})[id]??0;
+function mpWaitMsg(){const w=MP.m.filter(q=>q.race&&!q.ready).map(q=>q.nm||VEH[q.id]);$('#dHint').textContent=w.length?'Dar geria: '+w.join(', '):'Tuoj startas!'}
 function mpReady(){if(!MP.on){MP.race=false;toCount();return}MP.wait=true;mpSend({t:'ready'});mpWaitMsg()}
 function drawLobby(){const el=$('#lbM');el.textContent='';for(const q of MP.m){const d=document.createElement('div');d.className='np';d.setAttribute('aria-pressed',true);const s=document.createElement('span');s.textContent=((q.nm||RDEF[q.id]&&RDEF[q.id].n||'?')+' · '+VEH[q.id]).toUpperCase();d.append(s);el.append(d)}
  const h=MP.host==MP.cid&&MP.on,chip=(e,l,cur,f)=>{e.textContent='';for(const[v,t]of l){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',v==cur);b.onclick=()=>f(v);e.append(b)}};$('#lbS').hidden=$('#lbN').hidden=!h;

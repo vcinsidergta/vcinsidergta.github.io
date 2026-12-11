@@ -147,7 +147,7 @@ function buildRoad(st){
  for(const w of st.waters){let m=1e9;for(let s=w.s0;s<=w.s1;s+=6)m=Math.min(m,y[clamp(s/DS|0,0,n-1)]);w.y=m-w.d}
  if(st.coast){let m=1e9;for(let i=0;i<n;i++)m=Math.min(m,y[i]);st.seaY=m-3.2}
  const R=1;// greičio profilis
- const N=n,v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(st.vmax*((st.grav||[]).some(g=>i*DS>=g[0]&&i*DS<g[1])?.9:.97),Math.sqrt(11.5/Math.max(Math.abs(k[i]),1e-4)));
+ const N=n,v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(st.vmax*((st.grav||[]).some(g=>i*DS>=g[0]&&i*DS<g[1])?.9:.97),Math.sqrt(9.81*((st.grav||[]).some(g=>i*DS>=g[0]&&i*DS<g[1])?.78:1.22)*.95/Math.max(Math.abs(k[i]),1e-4)));
  for(let i=N-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*8*DS));
  v[5]=6;for(let i=6;i<N;i++)v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*lerp(9.5,1.2,v[i-1]/st.vmax)*DS));
  st.vp=v;let t=0;st.tp=new Float32Array(N);for(let i=6;i<N;i++){t+=DS/v[i];st.tp[i]=t}st.topt=st.tp[st.finish/DS|0];
@@ -955,15 +955,15 @@ function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i
  const u=clamp(b.sf+(sway+kick)*sm(4,18,b.v),-1.15,1.15),cu=Math.sign(u)*Math.pow(Math.abs(u),1.25);
  b.gas+=(i.gas-b.gas)*Math.min(1,dt*7);const gas=b.gas*(1-D*.12*(1+Math.sin(t*3.1)));
  const vmax=S.vmax*(1+.015*n)*H.v*(gr?.45+.53*dg:1)*(GFXU.ice&&!gr?.95:1);b.n4=Math.max(0,n-3)*.3;const pm=physPre(b,i,dt,H,gr,vmax),sf=surf(b,gr),vmx=vmax*pm.vm;
- b.v+=gas*lerp(10.5*H.a*(gr?.6+.4*dg:1)*pm.a,0,Math.pow(clamp(b.v/vmx,0,1),1.7))*dt-(.35+b.v*b.v*.0007)*(1-gas*.9)*dt;
+ b.v+=Math.min(gas*lerp(10.5*H.a*(gr?.6+.4*dg:1)*pm.a,0,Math.pow(clamp(b.v/vmx,0,1),1.7)),sf.mu*9.81*.68)*dt-(.35+b.v*b.v*.0007)*(1-gas*.9)*dt;
  if(i.gas<.05)b.v-=(1.6+b.v*.045)*pm.eb*dt;physBrake(b,i,dt,gr,sf);
  const rq=at(b.s),k=rq.k;b.v-=rq.g*8.2*dt;b.v=Math.max(0,b.v);
  const tl=cu*.9;b.lean+=(tl*(1-Math.min(.85,Math.max(0,b.wp||0)*1.3))-b.lean)*Math.min(1,dt*(5.2-1.6*D)*H.r*lerp(1.35,.72,sm(8,45,b.v)));
  const kb=(b.off?1-.4*(H.o||1):1)*H.g*(gr?.9*dg:1)*(GFXU.ice?.86:1)*9.81*1.38*Math.tan(b.lean)/Math.max(b.v,11)**2;const as=.5-.26*D;
- b.psi+=(b.v*(kb-k*(1-as)))*dt;
+ const kb2=tireLat(b,kb,sf);b.psi+=(b.v*(kb2-k*(1-as)))*dt;
  const al=(1.5-.75*D)*(1-.75*Math.min(1,Math.abs(i.steer)*1.4));b.psi-=b.psi*al*dt;b.psi=clamp(b.psi,-.6,.6);physMid(b,i,dt,H,gr,sf);b.psi=clamp(b.psi,-.6,.6);
  b.psi+=(Math.sin(b.t*13)*.55+Math.sin(b.t*21+1)*.3)*wo*dt*sm(5,20,b.v)*1.5;const pv=b.x,wasOff=b.off;b.x+=b.v*Math.sin(b.psi)*1.15*dt;b.s+=b.v*Math.cos(b.psi)/(1-clamp(b.x*k,-.4,.4))*dt;
- b.vl=Math.atan(b.v*b.v*(kb+as*k)/9.81/1.38);
+ b.vl=Math.atan(b.v*b.v*(kb2+as*k)/9.81/1.38);
  const ax=Math.abs(b.x);b.off=ax>4.25;b.vl+=Math.sin(b.t*15)*wo*.16;
  // pakelė ir bordiūras: ratas plaukia, vairas muša
  if(b.off&&!wasOff&&b.v>8&&b.inv<=0){b.wob+=((S.city?.55:.3)*sm(8,26,b.v)+Math.abs(b.psi)*.8)*(H.o||1);b.psi+=Math.sign(b.x)*(S.city?-.05:.05);b.v*=.95;b.hop=1;if(b===B)onOff()}
@@ -1741,9 +1741,13 @@ function stepQ(dt){stepFarSun();stepStudio(dt);stepGauge(dt)}
 G.abs=(()=>{try{return localStorage.getItem('dpvabs')!=='0'}catch(e){return true}})();G.manual=(()=>{try{return localStorage.getItem('dpvman')==='1'}catch(e){return false}})();
 const GR6=[.27,.43,.59,.74,.88,1.0];
 function surf(b,gr){const L=G.L||{};const wet=L.wet>.5,ice=GFXU.ice,sand=S.sand||S.coast&&typeof sandAt=='function'&&sandAt(b.s,b.x)>.4;
- let lean=gr?.8:.98,dec=gr?6.5:13,loose=gr?1:0;if(sand){lean=Math.min(lean,.7);dec=Math.min(dec,5.5);loose=1.2}if(wet&&!gr){lean=.84;dec=8.6;loose=.45}if(ice){lean=Math.min(lean,.64);dec=Math.min(dec,4.8);loose=Math.max(loose,1.3)}
- for(const r of S.rl||[])if(Math.abs(b.s-r.s)<2.2){lean=Math.min(lean,.42);loose=Math.max(loose,.6)}for(const r of S.rail||[])if(Math.abs(b.s-r)<2.5){lean=Math.min(lean,.45);loose=Math.max(loose,.6)}
- if(wet&&!gr&&(Math.abs(b.x)<.25||Math.abs(Math.abs(b.x)-3.45)<.2))lean=Math.min(lean,.66);if(b.flat){lean*=.82;loose+=.3}return{lean,dec,loose,wet}}
+ let lean=gr?.8:.98,dec=gr?6.5:13,loose=gr?1:0,mu=gr?.78:1.22;if(sand){lean=Math.min(lean,.7);dec=Math.min(dec,5.5);loose=1.2;mu=Math.min(mu,.62)}if(wet&&!gr){lean=.84;dec=8.6;loose=.45;mu=.88}if(ice){lean=Math.min(lean,.64);dec=Math.min(dec,4.8);loose=Math.max(loose,1.3);mu=Math.min(mu,.42)}
+ for(const r of S.rl||[])if(Math.abs(b.s-r.s)<2.2){lean=Math.min(lean,.42);loose=Math.max(loose,.6);mu=Math.min(mu,.6)}for(const r of S.rail||[])if(Math.abs(b.s-r)<2.5){lean=Math.min(lean,.45);loose=Math.max(loose,.6);mu=Math.min(mu,.6)}
+ if(wet&&!gr&&(Math.abs(b.x)<.25||Math.abs(Math.abs(b.x)-3.45)<.2)){lean=Math.min(lean,.66);mu=Math.min(mu,.7)}if(b.flat){lean*=.82;loose+=.3;mu*=.85}return{lean,dec,loose,wet,mu}}
+// padangos: Pacejka „magiškoji formulė“ – jėga pagal slydimą, trinties apskritimas
+function pac(x,B,C,D,E){const bx=B*x;return D*Math.sin(C*Math.atan(bx-E*(bx-Math.atan(bx))))}
+const PK=(()=>{let m=0,xm=0;for(let x=0;x<3;x+=.002){const f=pac(x,10,1.9,1,.97);if(f>m){m=f;xm=x}}return{m,xm}})();
+function tireLat(b,kb,sf){const g=9.81,mg=sf.mu*g,dl=b._dl||0,av=mg*Math.sqrt(Math.max(.05,1-(dl/mg)**2)),a=b.v*b.v*Math.abs(kb);b._al=Math.min(a,av);if(a<=av*.85||b.v<4)return kb;const r=a/av,x=PK.xm*r,f=pac(x,10,1.9,1,.97)/PK.m;const lim=av*f/a;if(b===B&&r>1.15&&!b._uw){b._uw=1;setTimeout(()=>{if(B)B._uw=0},2500)}return kb*Math.min(1,lim)}
 // --- prieš greitėjimą: pavaros, oro srautas, wheelie/stoppie ---
 function physPre(b,i,dt,H,gr,vmax){const me=b===B,o={a:1,vm:1,eb:1};const v=b.v,gas=b.gas;
  // pavaros
@@ -1763,7 +1767,7 @@ function physPre(b,i,dt,H,gr,vmax){const me=b===B,o={a:1,vm:1,eb:1};const v=b.v,
  if(b.wp>1.17&&b.inv<=0){b._pc='loop'}
  return o}
 // --- stabdžiai ir ABS ---
-function physBrake(b,i,dt,gr,sf){const v=b.v;if(i.brake){const d=sf.dec*(G.abs?1:1.06);b.v-=d*dt;
+function physBrake(b,i,dt,gr,sf){const v=b.v;b._dl=0;if(i.brake){const mg=sf.mu*9.81,lat=Math.min(b._al||0,mg*.95),d=Math.min(sf.dec,mg*.93)*Math.sqrt(Math.max(.15,1-(lat/mg)**2))*(G.abs?1:1.04);b.v-=d*dt;b._dl=d;
   if(!G.abs&&v>7){const lockRisk=(sf.loose>0?1.4:0)+(Math.abs(b.lean)>.42?1:0)+(sf.wet?.8:0);b.lk=(b.lk||0)+lockRisk*dt*(i.brake?1:0);if(b.lk>.45){b.wob+=dt*2.4;if(Math.abs(b.lean)>.22&&b.inv<=0)b._pc='front'}}else b.lk=Math.max(0,(b.lk||0)-dt*2)}
  else b.lk=Math.max(0,(b.lk||0)-dt*2);
  if(i.rb){b.v-=(sf.loose?3.6:4.6)*dt}}

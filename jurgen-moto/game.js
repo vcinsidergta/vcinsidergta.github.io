@@ -1756,38 +1756,31 @@ function physPre(b,i,dt,H,gr,vmax){const me=b===B,o={a:1,vm:1,eb:1};const v=b.v,
    if(c.dir>0&&d>3&&d<(big?24:16)&&Math.abs(cx-b.x)<1.7){const f=1-d/(big?24:16);o.vm+=.08*f*(big?1.6:1);o.a+=.25*f}
    if(Math.abs(d)<(big?7:3.5)&&Math.abs(cx-b.x)<3.2&&Math.abs(cx-b.x)>1.1){const rel=Math.abs(v-c.dir*(c.v||10)),k=(big?1.7:.7)*sm(10,40,rel);b.x+=Math.sign(b.x-cx)*k*dt;b.wob+=k*.18*dt}}}
  // wheelie / stoppie
- if(b.wp==null){b.wp=0;b.wpv=0}const ig=(i.gas||0)>.5;if(ig&&!b._ig){const tn=b.t;if(b._tp!=null&&tn-b._tp<.42&&tn-(b._tr||0)<.28&&v>3&&v<24&&!b.bus&&!b.wh){b.wh=1;b.wt=0;b.wpv+=1.1}b._tp=tn}if(!ig&&b._ig)b._tr=b.t;b._ig=ig;
- let pt=0;if(b.wh){const f=1-sm(13,28,v);pt=clamp((gas*f-.38)*2.15,0,1.4)-(i.rb?.9:0);if(pt<.03&&b.wp<.04&&b.wt>.45){if(me&&b.wt>1.6)toast('Wheelie! '+b.wt.toFixed(1).replace('.',',')+' s','ok');b.wh=0;b.wt=0}else b.wt=(b.wt||0)+dt}
- else if(i.brake&&!i.rb&&!gr&&v>6&&v<23&&!b.bus){pt=-.34*sm(6,10,v)*(1-sm(18,23,v))*(1+(b.n4||0))}
+ if(b.wp==null){b.wp=0;b.wpv=0}const ig=(i.gas||0)>.5;if(ig&&!b._ig){const tn=b.t;if(b._tp!=null&&tn-b._tp<.32&&tn-(b._tr||0)<.2&&v>3&&v<19&&!b.bus&&!b.wh){b.wh=1;b.wt=0;b.wpv+=1.1}b._tp=tn}if(!ig&&b._ig)b._tr=b.t;b._ig=ig;
+ let pt=0;if(b.wh){const f=1-sm(13,28,v);pt=clamp((gas*f-.38)*1.6,0,1.05)-(i.rb?.9:0);if(pt<.03&&b.wp<.04&&b.wt>.45){if(me&&b.wt>1.6)toast('Wheelie! '+b.wt.toFixed(1).replace('.',',')+' s','ok');b.wh=0;b.wt=0}else b.wt=(b.wt||0)+dt}
+ else if(i.brake&&!i.rb&&!gr&&v>6&&v<23&&!b.bus){pt=-.32*sm(6,10,v)*(1-sm(18,23,v))}
  b.wpv+=((pt-b.wp)*9-b.wpv*3.4)*dt+(Math.random()-.5)*(b.n4||0)*dt*3;b.wp+=b.wpv*dt;if(!b.wh&&b.wp>0&&pt>=0)b.wp=Math.max(0,b.wp-dt*2);
- if(b.wp>1.17&&b.inv<=0){b._pc='loop'}if(b.wp<-.62&&b.inv<=0){b._pc='high'}
+ if(b.wp>1.17&&b.inv<=0){b._pc='loop'}
  return o}
 // --- stabdžiai ir ABS ---
 function physBrake(b,i,dt,gr,sf){const v=b.v;if(i.brake){const d=sf.dec*(G.abs?1:1.06);b.v-=d*dt;
   if(!G.abs&&v>7){const lockRisk=(sf.loose>0?1.4:0)+(Math.abs(b.lean)>.42?1:0)+(sf.wet?.8:0);b.lk=(b.lk||0)+lockRisk*dt*(i.brake?1:0);if(b.lk>.45){b.wob+=dt*2.4;if(Math.abs(b.lean)>.22&&b.inv<=0)b._pc='front'}}else b.lk=Math.max(0,(b.lk||0)-dt*2)}
  else b.lk=Math.max(0,(b.lk||0)-dt*2);
- if(i.rb){b.v-=(sf.loose?3.6:4.6)*dt;if(v>5&&(sf.loose||!G.abs&&v>14))b.slv=(b.slv||0)+(Math.sign(b.lean||b.psi||1))*(sf.loose?2.4:1.2)*dt*sm(5,15,v)}}
+ if(i.rb){b.v-=(sf.loose?3.6:4.6)*dt}}
 // --- po posūkio: galo slydimas, sukibimas, pakaba, vėjas, žala ---
 function physMid(b,i,dt,H,gr,sf){const me=b===B,v=b.v,gas=b.gas;
- // galinio rato slydimas
- if(b.slip==null){b.slip=0;b.slv=0}const ls=sf.loose;
- if(ls>0&&v>4){b.slv+=Math.sign(b.lean)*gas*Math.max(0,Math.abs(b.lean)-.18)*3.8*ls*dt*sm(4,12,v);const cs=Math.max(0,-(i.steer||0)*Math.sign(b.slip));b.slv-=Math.sign(b.slip)*cs*3*dt}
- const pre=b.slip;b.slv+=(-b.slip*(ls>0?5.5:9)-b.slv*3.2)*dt;b.slip+=b.slv*dt;b.psi+=b.slip*.55*dt*sm(3,12,v);
- if(Math.abs(b.slip)>.64&&b.inv<=0)b._pc='low';if(!gr&&ls<.5&&Math.abs(pre)>.32&&Math.abs(b.slip)<Math.abs(pre)-dt*2.6&&b.inv<=0)b._pc='high';
- // sukibimas: per didelis posvyris nuslysta
- const dem=Math.abs(b.vl||0);if(dem>sf.lean&&v>6)b.lsm=(b.lsm||0)+(dem-sf.lean)*4.5*dt;else b.lsm=Math.max(0,(b.lsm||0)-dt*1.6);if(b.lsm>.32&&b.inv<=0)b._pc='low';
- if(sf.wet&&me&&PUD&&v>21){for(const p of PUD.L)if(Math.abs(p.s-b.s)<p.rz&&Math.abs(p.x-b.x)<p.rx){b.wob+=dt*1.6;b.psi+=(Math.random()-.5)*.6*dt;if(!b.aq){b.aq=1;toast('Akvaplaningas!','bad')}}}if(b.aq&&Math.random()<dt)b.aq=0;
+ b.slip=0;b.slv=0;b.lsm=0;
  // pakaba valdyme: žvyro bangos mušinėja, stovint ant pedalų mažiau
  const j=H.j||1,stand=gr&&v>8;if(me){const P=bikes[G.drv];if(P)P._stand=stand}
- if(gr){const n=Math.sin(b.s*1.7)*.6+Math.sin(b.s*4.3+1)*.4;b.psi+=n*.09*Math.max(.2,1.45-Math.min(1.4,j))*(stand?.55:1)*sm(8,32,v)*dt;b.wob+=Math.max(0,1.2-j)*.12*sm(14,34,v)*dt}
+ if(gr){const n=Math.sin(b.s*1.7)*.6+Math.sin(b.s*4.3+1)*.4;b.psi+=n*.09*Math.max(.2,1.45-Math.min(1.4,j))*(stand?.55:1)*sm(8,32,v)*dt;0}
  // vėjas atvirose vietose
  if(!S.forest&&!S.city){const t=b.t,w=GFXU.wind.value*(.55*Math.sin(t*.37+b.s*.008)*Math.sin(t*.13+1.7)+.25*Math.sin(t*1.9));b.x+=w*.32*dt*sm(5,25,v);b.psi+=w*.006*dt}
  // žala: sulenktas vairas traukia, pradurta padanga
- if(me){const bt=bikes[G.drv]&&bikes[G.drv]._bent;if(bt&&!b.bentFix)b.psi+=(bt.bar*.45+bt.fx*.35)*.35*dt*sm(4,18,v)}if(b.flat){b.psi+=Math.sin(b.t*5.3)*.05*dt*sm(5,20,v);b.wob+=dt*.25}}
+ if(me){const bt=bikes[G.drv]&&bikes[G.drv]._bent;if(bt&&!b.bentFix)b.psi+=(bt.bar*.45+bt.fx*.35)*.35*dt*sm(4,18,v)}if(b.flat){b.psi+=Math.sin(b.t*5.3)*.04*dt*sm(5,20,v)}}
 function physEnd(b){if(b._pc&&b.inv<=0){b.ct=b._pc;b._pc=null;b.wh=0;b.wp=0;b.wpv=0;b.slip=0;b.slv=0;b.lsm=0;b.lk=0;return 2}b._pc=null;return 0}
 // --- skrydis: pasvirimas ore ir nusileidimas ---
-function airPitch(b,i,dt){if(b.ap==null)b.ap=.12;b.apv=(b.apv||0)+((i.gas>.5?1.15:0)-(i.brake?1.35:0)-.38)*dt*1.6-(b.apv||0)*1.2*dt;b.ap+=b.apv*dt;b.wp=b.ap}
-function airLand(b,g){const sl=Math.atan(-(g.g||0)),rel=(b.ap||0)-sl;b.ap=null;b.apv=0;b.wp=0;b.wpv=0;if(b.inv>0)return 0;if(rel<-.48){b.ct='high';return 1}if(rel>.78){b.ct='low';return 1}if(Math.abs(rel)<.2&&b===B&&b.a0!=null&&b.s-b.a0>16)toast('Tobulas nusileidimas!','ok');return 0}
+function airPitch(b,i,dt){if(b.ap==null)b.ap=.12;b.apv=(b.apv||0)+((i.gas>.5?1.15:0)-(i.brake?1.35:0)-.22)*dt*1.6-(b.apv||0)*1.2*dt;b.ap+=b.apv*dt;b.wp=b.ap}
+function airLand(b,g){const sl=Math.atan(-(g.g||0)),rel=(b.ap||0)-sl;b.ap=null;b.apv=0;b.wp=0;b.wpv=0;if(b.inv>0)return 0;if(rel<-.62){b.ct='high';return 1}if(rel>.85){b.ct='land';return 1}if(Math.abs(rel)<.2&&b===B&&b.a0!=null&&b.s-b.a0>16)toast('Tobulas nusileidimas!','ok');return 0}
 // --- šoninis kontaktas su mašina (nebūtinai kritimas) ---
 function sideSwipe(c,x){const rel=Math.abs(B.v-c.dir*c.v),off=Math.abs(B.x-x),aw=c.kind=='truck'||c.kind=='bus'?1.65:c.kind=='bike'?.75:1.15;if(B.bus||rel>16||off<aw*.58)return false;const side=Math.sign(B.x-x)||1;B.x+=side*.45;B.psi+=side*.09;B.v*=.9;B.wob=Math.min(1.3,(B.wob||0)+.4);B.inv=.6;c.hit=c.hit||{t:0,v:c.dir*c.v,x:0,vx:-side*.8,yaw:0,w:-side*.3,roll:0,rt:0};sfx('clank');wear(G.drv,.08,0);toast('Brūkšt!','ok');const P=bikes[G.drv];if(P){const p=P.root.position;sparks(p.x,p.y+.5,p.z,10,0,0,3)}return true}
 // --- pradurta padanga ---
@@ -1833,7 +1826,7 @@ function setupOpp(){const h=G.gh;if(h&&h.st==G.stage&&h.n==G.n)return{id:oppId()
 function resetCars(){clearFx();for(const k in bikes)uncrumple(bikes[k].root);for(const r of world.rails||[])r.t=-1;for(const c of world.cars){c.s=c.s0;c.hit=null;c.nm=0;uncrumple(c.g)}}
 function oppPos(t){if(opp.ghost){const i=Math.floor(t),g=opp.g;if(i>=g.length-1){const l=g[g.length-1];return[l[0]+(t-g.length+1)*25,l[1]]}const f=t-i;return[lerp(g[i][0],g[i+1][0],f),lerp(g[i][1],g[i+1][1],f)]}
  const s=sAtT(t*S.topt/opp.t+.0);const q=at(s);return[s,1.5+clamp(q.k*95,-2,1.4)+Math.sin(t*.8)*.25*G.n]}
-function crash(dir,pow){if(B.crash>0||B.inv>0)return;B.crash=3.1;B.crashes++;B.air=0;B.h=0;G.slow=.55;wear(G.drv,.35,.22+(B.off?.2:0));if(B.bus)dropPoles();sfx('crash');if(navigator.vibrate)try{navigator.vibrate(220)}catch(e){}const v=B.v;burst(v);{const q=at(B.s),h=q.h+B.psi,p2=pow||v;setTimeout(()=>0,0);const ct=B.ct;WRK.ct=ct;maybeFlat(p2);startWreck(bikes[G.drv],Math.sin(h)*v-Math.cos(q.h)*(dir||1)*-1.5,(1.8+Math.min(3.2,p2*.11))*(ct=='high'?1.9:ct=='low'?.3:ct=='loop'?1.2:1),-Math.cos(h)*v-Math.sin(q.h)*(dir||1)*-1.5,p2)}crashFx={v,psi:B.psi,dir:dir||Math.sign(B.x)||1,t:0,y:0,vy:3.2};$('#tip').hidden=true;toast(B.ct=='high'?'Išsviedė per vairą!':B.ct=='low'?'Nuslydo!':B.ct=='loop'?'Apsivertei!':B.ct=='front'?'Užblokavai priekį!':B.bus?['Troleibusas guli.','Nuėjo ūsai.'][Math.random()*2|0]:['Oi.','Gulim.','Asfaltas laimėjo.','Kur vairas?','Stulpelis kaltas.'][Math.random()*5|0],'bad');B.ct=null}
+function crash(dir,pow){if(B.crash>0||B.inv>0)return;B.crash=3.1;B.crashes++;B.air=0;B.h=0;G.slow=.55;wear(G.drv,.35,.22+(B.off?.2:0));if(B.bus)dropPoles();sfx('crash');if(navigator.vibrate)try{navigator.vibrate(220)}catch(e){}const v=B.v;burst(v);{const q=at(B.s),h=q.h+B.psi,p2=pow||v;setTimeout(()=>0,0);const ct=B.ct;WRK.ct=ct;maybeFlat(p2);startWreck(bikes[G.drv],Math.sin(h)*v-Math.cos(q.h)*(dir||1)*-1.5,(1.8+Math.min(3.2,p2*.11))*(ct=='high'?1.9:ct=='low'?.3:ct=='loop'?1.2:1),-Math.cos(h)*v-Math.sin(q.h)*(dir||1)*-1.5,p2)}crashFx={v,psi:B.psi,dir:dir||Math.sign(B.x)||1,t:0,y:0,vy:3.2};$('#tip').hidden=true;toast(B.ct=='high'?'Išsviedė per vairą!':B.ct=='land'?'Blogai nusileidai!':B.ct=='loop'?'Apsivertei!':B.ct=='front'?'Užblokavai priekį!':B.bus?['Troleibusas guli.','Nuėjo ūsai.'][Math.random()*2|0]:['Oi.','Gulim.','Asfaltas laimėjo.','Kur vairas?','Stulpelis kaltas.'][Math.random()*5|0],'bad');B.ct=null}
 function pause(){if(G.state!='ride'&&G.state!='count')return;G.prev=G.state;G.state='pause';inp.reset();show('pausebox')}
 function finish(){for(const w of[...wrecks])endWreck(w.bk);if(opp)opp.crash=0;G.state='result';const t=B.t,tg=target(G.n),win=t<=tg,o=oppId(),prev=rec(G.stage,G.n,G.drv);ghostRec.push([S.finish,B.x]);putRec(G.stage,G.n,G.drv,{t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),g:ghostRec.map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});G.lastWin=win;sfx(win?'win':'lose');inp.reset();
  const oT=rec(G.stage,G.n,o);$('#rHead').textContent=win?(G.n>=6?'Legenda!':'Pravažiavai!'):'Per lėtai';$('#rTime').textContent=fmt(t);$('#rDelta').textContent=(win?'−':'+')+Math.abs(t-tg).toFixed(1).replace('.',',')+' s iki tikslo '+fmt(tg)+(B.crashes?' · kritimai: '+B.crashes:'')+(prev&&t<prev.t?' · naujas rekordas':'');$('#rDelta').className=win?'ok':'no';

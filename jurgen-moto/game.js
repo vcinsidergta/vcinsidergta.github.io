@@ -129,12 +129,6 @@ const STAGES={
   seg:[[180,0],[120,150],[100,-110],[140,0],[110,95],[120,-120],[100,100],[150,0],[110,-140],[100,85],[90,-80],[140,0],[120,130],[100,-95],[110,100],[170,0],[120,-110],[100,90],[120,-115],[140,0],[110,105],[230,0]],
   grav:[[-200,9999]],jumps:[{s:520,l:16,h:1.2,d:12},{s:1180,l:16,h:1.35,d:12},{s:1650,l:14,h:1.05,d:10},{s:2330,l:18,h:1.5,d:14}],rail:[1890],
   waters:[{s0:700,s1:900,side:1,a:16,b:120,d:1.6}],trees:{n:11500,mix:[['pine',.82],['birch',.12],['spruce',.06]],open:[],openD:1},tint:[['#9a9a58','#8a8a48'],['#b9a874']]},
- purvynai:{name:'Purvynų trasa',sub:'Pelkėti miško keliukai – purvas, duobės, nuvirtę medžiai',seed:131,forest:true,offroad:true,sky:'skyM',sunU:.047,sunAz:-.6,sunEl:.36,lift:.16,skyI:.66,sunC:'#ffe6c0',sunI:3.6,hemi:['#b4c2cc','#4d4a30',1.25],fog:'#9ea597',fogD:.0062,hill:9,bias:.3,hilly:7,roll:1.4,vmax:24,
-  seg:[[120,0],[70,60],[60,-48],[80,0],[60,45],[70,-55],[60,40],[90,0],[70,-60],[60,50],[50,-42],[80,0],[70,55],[60,-45],[60,48],[100,0],[70,-52],[60,42],[70,-58],[80,0],[60,50],[70,-46],[90,0],[70,54],[60,-60],[130,0]],
-  grav:[[-200,9999]],jumps:[],
-  mud:[[150,215,.8],[330,410,1],[520,560,.6],[690,780,1],[905,960,.7],[1070,1160,1],[1290,1330,.6],[1420,1520,1],[1640,1700,.8],[1810,1880,1]],
-  logs:[260,470,640,850,1010,1240,1390,1590,1760,1930],
-  waters:[],trees:{n:13500,mix:[['spruce',.42],['pine',.3],['birch',.28]],open:[],openD:1},tint:[['#58663a','#4e5c32'],['#6a6238']]},
 };
 let S=null; // aktyvi trasa
 // žvyrkelio ruožai
@@ -153,7 +147,7 @@ function buildRoad(st){
  for(const w of st.waters){let m=1e9;for(let s=w.s0;s<=w.s1;s+=6)m=Math.min(m,y[clamp(s/DS|0,0,n-1)]);w.y=m-w.d}
  if(st.coast){let m=1e9;for(let i=0;i<n;i++)m=Math.min(m,y[i]);st.seaY=m-3.2}
  const R=1;// greičio profilis
- const N=n,v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(st.vmax*((st.grav||[]).some(g=>i*DS>=g[0]&&i*DS<g[1])?.9:.97)*(st.offroad?mudF(st,i*DS):1),Math.sqrt(11.5/Math.max(Math.abs(k[i]),1e-4)));
+ const N=n,v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(st.vmax*((st.grav||[]).some(g=>i*DS>=g[0]&&i*DS<g[1])?.9:.97),Math.sqrt(11.5/Math.max(Math.abs(k[i]),1e-4)));
  for(let i=N-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*8*DS));
  v[5]=6;for(let i=6;i<N;i++)v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*lerp(9.5,1.2,v[i-1]/st.vmax)*DS));
  st.vp=v;let t=0;st.tp=new Float32Array(N);for(let i=6;i<N;i++){t+=DS/v[i];st.tp[i]=t}st.topt=st.tp[st.finish/DS|0];
@@ -574,7 +568,7 @@ async function buildWorld(id,scene,renderer,prog){
    const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute(p,3));e.setAttribute('uv',new T.Float32BufferAttribute(u,2));e.setAttribute('color',new T.Float32BufferAttribute(co,3));e.setIndex(ix);e.computeVertexNormals();const m=new T.Mesh(e,gm);m.receiveShadow=true;g.add(m)}world.g.add(g)}
  // asfaltas
  const nm=TX.roadN.clone();nm.repeat.set(5,10);nm.needsUpdate=true;const rm=S.city?new T.MeshStandardMaterial({map:TX.roadC,color:'#c4c4c8',normalMap:nm,normalScale:new T.Vector2(.28,.28),roughness:1,roughnessMap:(()=>{const q=TX.wet.clone();q.repeat.set(1.2,1.1);q.needsUpdate=true;return q})(),metalness:.05,envMapIntensity:1.35}):new T.MeshStandardMaterial({map:S.city?TX.roadC:TX.road,normalMap:nm,normalScale:new T.Vector2(.55,.55),roughness:.8,metalness:0,envMapIntensity:1});world.rm=rm;
- M.gravelR||=new T.MeshStandardMaterial({map:TX.gravel,normalMap:nm,normalScale:new T.Vector2(1.1,1.1),roughness:1,metalness:0,envMapIntensity:.55});const GR=S.offroad?(M.mudR||=(()=>{const m=M.gravelR.clone();m.userData={};m.color.set('#b08a5e');m.roughness=.62;m.normalScale=new T.Vector2(1.5,1.5);return m})()):S.sand?(M.sandR||=(()=>{const m=M.gravelR.clone();m.userData={};m.color.set('#f6e3b6');m.normalScale=new T.Vector2(.6,.6);return m})()):M.gravelR;if(S.grav){let a=0;while(a<L){const q=isGrav(a);let b=a;while(b<L&&isGrav(b)==q)b+=DS;world.road=strip(-4.4,4.4,0,0,q?GR:rm,a,Math.min(b,L),{x:1,y:17.6},4);a=b}}else world.road=strip(-4.4,4.4,0,0,rm,0,L,{x:1,y:17.6},4);{const g=new T.Mesh(new T.PlaneGeometry(8.8,120),isGrav(0)?GR:rm);g.rotation.x=-Math.PI/2;g.position.set(0,at(0).y-.01,60);g.receiveShadow=true;world.g.add(g);const e=new T.Mesh(new T.PlaneGeometry(400,240),new T.MeshStandardMaterial({map:TX.grass,color:'#7a8a50',roughness:1}));e.rotation.x=-Math.PI/2;e.position.set(0,at(0).y-.6,120);world.g.add(e)}
+ M.gravelR||=new T.MeshStandardMaterial({map:TX.gravel,normalMap:nm,normalScale:new T.Vector2(1.1,1.1),roughness:1,metalness:0,envMapIntensity:.55});const GR=S.sand?(M.sandR||=(()=>{const m=M.gravelR.clone();m.userData={};m.color.set('#f6e3b6');m.normalScale=new T.Vector2(.6,.6);return m})()):M.gravelR;if(S.grav){let a=0;while(a<L){const q=isGrav(a);let b=a;while(b<L&&isGrav(b)==q)b+=DS;world.road=strip(-4.4,4.4,0,0,q?GR:rm,a,Math.min(b,L),{x:1,y:17.6},4);a=b}}else world.road=strip(-4.4,4.4,0,0,rm,0,L,{x:1,y:17.6},4);{const g=new T.Mesh(new T.PlaneGeometry(8.8,120),isGrav(0)?GR:rm);g.rotation.x=-Math.PI/2;g.position.set(0,at(0).y-.01,60);g.receiveShadow=true;world.g.add(g);const e=new T.Mesh(new T.PlaneGeometry(400,240),new T.MeshStandardMaterial({map:TX.grass,color:'#7a8a50',roughness:1}));e.rotation.x=-Math.PI/2;e.position.set(0,at(0).y-.6,120);world.g.add(e)}
  await tick(.5);
  // vanduo
  const wn=TX.water.clone();wn.repeat.set(1,1);wn.needsUpdate=true;world.wn=wn;const wm=new T.MeshStandardMaterial({color:S.city?'#25363a':'#1b3d4a',roughness:.09,metalness:.1,normalMap:wn,normalScale:new T.Vector2(.35,.35),envMapIntensity:.95});
@@ -620,7 +614,7 @@ async function buildWorld(id,scene,renderer,prog){
  const WN=per*115,gi=new T.InstancedMesh(tg,gmm,WN);gi.frustumCulled=false;gi.receiveShadow=true;gi.instanceColor=new T.InstancedBufferAttribute(new Float32Array(WN*3),3);world.g.add(gi);world.grass={gi,arr,ca,per,L,WN}}
  // eismas
  const CR=rng(S.seed*7+1),cols=['#8e1f1c','#d7d9da','#22262b','#2d4a6b','#7c8288','#e8e6df','#3d5a44'];
- if(S.offroad){}else if(S.forest){for(let i=0;i<4;i++)world.cars.push({dir:1,s0:330+i*760+CR()*90,v:13,kind:CR()>.6?'van':'sedan'});for(let i=0;i<6;i++)world.cars.push({dir:-1,s0:620+i*640+CR()*120,v:14,kind:CR()>.7?'van':'sedan'})}
+ if(S.forest){for(let i=0;i<4;i++)world.cars.push({dir:1,s0:330+i*760+CR()*90,v:13,kind:CR()>.6?'van':'sedan'});for(let i=0;i<6;i++)world.cars.push({dir:-1,s0:620+i*640+CR()*120,v:14,kind:CR()>.7?'van':'sedan'})}
  else{for(let i=0;i<Math.floor(S.len/330);i++){world.cars.push({dir:1,s0:300+i*330+CR()*80,v:S.city?11:17,kind:CR()>.75?'van':'sedan'})}
  for(let i=0;i<Math.floor(S.len/190);i++){world.cars.push({dir:-1,s0:420+i*370+CR()*110,v:S.city?13:21,kind:CR()>.8?'van':'sedan'})}}
  for(const q of world.cars){q.g=makeCar(q.kind,cols[CR()*cols.length|0]);world.g.add(q.g);q.s=q.s0}
@@ -815,7 +809,6 @@ function buildForest(id,RR,rr,sol){
  // samanos ir krūmokšniai – tankus pomiškis
  if(id=='ginuciai'){waterMill(grp(S,92,15.5));sol(92,15,13);sign(34,6.6,['GINUČIAI'],{w:2.2,h:.7});sign(150,6.8,['Ladakalnis  2','Ignalina  24'],{w:2.6,h:1.2,bg:'#7a4a22',fg:'#fff'});sign(1150,6.8,['Aukštaitijos','nacionalinis parkas'],{w:3,h:1.1,bg:'#7a4a22',fg:'#fff'});sign(S.finish-70,6.6,['IGNALINOS MIŠKAI'],{w:3.2,h:.7,bg:'#7a4a22',fg:'#fff'});
   for(const[s,x]of[[70,-17],[128,-18]]){karaim(grp(S,s,x),['#8a6238','#6f7d52'][s%2]);sol(s,x,10)}}
- else if(id=='purvynai'){}
  else if(id=='dzukija'){sign(34,6.6,['MARCINKONYS'],{w:2.8,h:.7});sign(170,7,['Zervynos  9','Merkinė  31'],{w:2.8,h:1.2,bg:'#7a4a22',fg:'#fff'});sign(1300,6.8,['Dzūkijos','nacionalinis parkas'],{w:3,h:1.1,bg:'#7a4a22',fg:'#fff'});sign(S.finish-80,6.6,['MERKINĖ'],{w:2.4,h:.7});for(const[s,x]of[[64,-17],[96,18],[126,-18],[S.finish-50,17],[S.finish-24,-18]]){karaim(grp(S,s,x),['#8a6238','#6d5a44','#7a3b2c'][Math.abs(s|0)%3]);sol(s,x,10)}}
  else{sign(34,6.6,['LABANORAS'],{w:2.4,h:.7});sign(200,7,['Kaltanėnai  14','Ignalina  38'],{w:2.8,h:1.2,bg:'#15439c',fg:'#fff'});sign(S.finish-80,6.6,['KALTANĖNAI'],{w:2.6,h:.7});for(const[s,x]of[[70,-17],[100,18],[132,-18],[S.finish-50,-17],[S.finish-20,18]]){karaim(grp(S,s,x),['#d9a441','#6f8f5a','#8a6238'][Math.abs(s|0)%3]);sol(s,x,10)}
   for(const[a,b]of S.grav){sign(a-60,6.6,['ŽVYRKELIS'],{w:2.4,h:.7,bg:'#f2b705',fg:'#111'})}}
@@ -908,7 +901,7 @@ function shadowQ(){const ul=typeof UL=='function'&&UL(),q=G.hq||ul?4096:2048,r=u
 function resize(){shadowQ();const w=innerWidth,h=innerHeight,base=Math.min(devicePixelRatio||1,G.hq?2:isTouch?1.75:1.5)*(window.__lowres||1);const p=base*G.scale;renderer.setPixelRatio(p);renderer.setSize(w,h,false);post.size(Math.round(w*p),Math.round(h*p));cam.aspect=w/h;cam.updateProjectionMatrix()}
 function applyLook(){liveLook();envLook();post.u.tint.value.set(...(S.id=='vilnius'?[1.05,.99,1.0]:S.id=='trakai'?[1.05,1.0,.93]:[1.0,1.0,.99]))}
 function liveLook(){
- const L=G.L=look();const a=L.sunAz,e=L.sunEl,d=new V3(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));S.sd=d;const u=sky.material.uniforms;u.t.value=TX[S.sky];u.rot.value=S.sunU-.5-a/TAU;u.lift.value=S.lift;u.ca.value=L.cl??{trakai:.85,vilnius:.75,moletai:0,pajuris:.4,ginuciai:.7,labanoras:.2,zemaitija:.6,dzukija:.3,purvynai:.8}[S.id];u.I.value=L.skyI;u.st.value=L.stars;u.gy.value=L.gy||0;u.tn.value.set(...L.tn);u.sd.value.copy(d);u.sc.value.set(L.sunC).multiplyScalar(L.stars?.15:Math.min(1,L.sunI/S.sunI*1.4));u.fg.value.set(L.fog).multiplyScalar(.82);
+ const L=G.L=look();const a=L.sunAz,e=L.sunEl,d=new V3(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));S.sd=d;const u=sky.material.uniforms;u.t.value=TX[S.sky];u.rot.value=S.sunU-.5-a/TAU;u.lift.value=S.lift;u.ca.value=L.cl??{trakai:.85,vilnius:.75,moletai:0,pajuris:.4,ginuciai:.7,labanoras:.2,zemaitija:.6,dzukija:.3}[S.id];u.I.value=L.skyI;u.st.value=L.stars;u.gy.value=L.gy||0;u.tn.value.set(...L.tn);u.sd.value.copy(d);u.sc.value.set(L.sunC).multiplyScalar(L.stars?.15:Math.min(1,L.sunI/S.sunI*1.4));u.fg.value.set(L.fog).multiplyScalar(.82);
  sun.color.set(L.sunC);sun.intensity=L.sunI;hemi.color.set(L.hemi[0]);hemi.groundColor.set(L.hemi[1]);hemi.intensity=L.hemi[2];if(scene.fog&&scene.fog.isFogExp2){scene.fog.color.set(L.fog).multiplyScalar(.82);scene.fog.density=L.fogD}else scene.fog=new T.FogExp2(C(L.fog).multiplyScalar(.82),L.fogD);post.u.ex.value=L.ex;G.exBase=L.ex;setWet(L.wet)}
 function envLook(){const L=G.L;
  const es=new T.Scene();const dm=sky.clone();es.add(dm);const gd=new T.Mesh(new T.CircleGeometry(1500,24),new T.MeshBasicMaterial({color:C(S.city?'#4c4a48':'#3f4726').multiplyScalar(L.stars?.06:L.wet?.7:1)}));gd.rotation.x=-Math.PI/2;gd.position.y=-6;es.add(gd);const pm=new T.PMREMGenerator(renderer);if(scene.environment)scene.environment.dispose();scene.environment=pm.fromScene(es,.01,.1,2500).texture;pm.dispose()}
@@ -961,7 +954,7 @@ function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i
  const wo=b.wob||0;let kick=0;if(b.hicT>0){b.hicT-=dt;kick=b.kick}
  const u=clamp(b.sf+(sway+kick)*sm(4,18,b.v),-1.15,1.15),cu=Math.sign(u)*Math.pow(Math.abs(u),1.25);
  b.gas+=(i.gas-b.gas)*Math.min(1,dt*7);const gas=b.gas*(1-D*.12*(1+Math.sin(t*3.1)));
- const vmax=S.vmax*(1+.015*n)*H.v*(gr?.45+.53*dg:1)*(GFXU.ice&&!gr?.95:1)*(S.offroad?mudV(b):1);
+ const vmax=S.vmax*(1+.015*n)*H.v*(gr?.45+.53*dg:1)*(GFXU.ice&&!gr?.95:1);
  b.v+=gas*lerp(10.5*H.a*(gr?.6+.4*dg:1),0,Math.pow(clamp(b.v/vmax,0,1),1.7))*dt-(.35+b.v*b.v*.0007)*(1-gas*.9)*dt;
  if(i.gas<.05)b.v-=(1.6+b.v*.045)*dt;if(i.brake)b.v-=13*dt;
  const rq=at(b.s),k=rq.k;b.v-=rq.g*6*dt;b.v=Math.max(0,b.v);
@@ -979,7 +972,6 @@ function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i
  if(gr&&!b.off){b.wob+=dt*2*Math.max(0,1.02-dg)*sm(12,34,b.v)*(Math.abs(i.steer)+i.brake*.8);b.psi+=Math.sin(b.t*2.3)*Math.sin(b.t*.9+1)*(1.06-dg)*.22*sm(12,30,b.v)*dt}
  for(const r of S.rl||[])if(s00<r.s&&b.s>=r.s){b.wob+=.4/(H.j||1)*sm(12,35,b.v);if(b===B)onBump()}
  for(const j of S.jumps||[])if(s00<j.s&&b.s>=j.s&&b.v>9&&!(b.off&&Math.abs(b.x)>6)){const q=at(j.s-2);b.air=1;b.a0=b.s;b.yw=at(j.s).y;b.vy=b.v*Math.max(q.g,.06)*.95;b.h=0;b.gas*=.6}
- if(S.offroad){const me=mudStep(b,i,dt,H,s00);if(me)return me}
  b.wob=clamp(b.wob,0,2);
  if(world.parked&&b.x<-5.4&&b.x>-8.1&&b.inv<=0&&b.v>5&&world.parked.some(q=>Math.abs(q-b.s)<2.7))return 3;let ev=b.wob>1.5&&b.inv<=0?2:0;
  if(b.off){b.v-=(S.city?3:5+b.v*.2)*(H.o||1)*dt;if(b.v<3.5&&gas>.2)b.v=3.5}
@@ -999,7 +991,7 @@ if(!DB.v2){for(const k of Object.keys(DB))if(k.startsWith('vilnius'))delete DB[k
 const save=()=>{try{localStorage.setItem('dpv1',JSON.stringify(DB))}catch(e){}};
 const rec=(st,n,d)=>(DB[st+n]||{})[d];
 const putRec=(st,n,d,r)=>{const o=DB[st+n]||(DB[st+n]={});if(!o[d]||r.t<o[d].t){o[d]=r;save();return true}return false};
-const SK=['trakai','vilnius','moletai','pajuris','ginuciai','labanoras','zemaitija','dzukija','purvynai'],DK=['lukas','eimantas','edgaras','britva','street','enduro','coper'];
+const SK=['trakai','vilnius','moletai','pajuris','ginuciai','labanoras','zemaitija','dzukija'],DK=['lukas','eimantas','edgaras','britva','street','enduro','coper'];
 function encode(st,n,d,r){const m=Math.min(250,r.g.length),u=new Uint8Array(8+m*3);u[0]=SK.indexOf(st);u[1]=n;u[2]=DK.indexOf(d);const ms=Math.round(r.t*1000);u[3]=ms&255;u[4]=ms>>8&255;u[5]=ms>>16&255;u[6]=m;for(let i=0;i<m;i++){const s=Math.round(r.g[i][0]*10);u[8+i*3]=s&255;u[9+i*3]=s>>8;u[10+i*3]=Math.round(r.g[i][1]*8)+128}let x=7;for(let i=8;i<u.length;i++)x=(x*31+u[i])&255;u[7]=x;return'DPV1.'+btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')}
 function decode(s){try{const m=/DPV1\.([\w-]+)/.exec(s.replace(/\s/g,''));if(!m)return null;const u=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));let x=7;for(let i=8;i<u.length;i++)x=(x*31+u[i])&255;if(x!==u[7]||!SK[u[0]]||!DK[u[2]]||u[1]<1||u[1]>6||u.length<8+u[6]*3)return null;const g=[];for(let i=0;i<u[6];i++)g.push([(u[8+i*3]+u[9+i*3]*256)/10,(u[10+i*3]-128)/8]);const t=(u[3]|u[4]<<8|u[5]<<16)/1000;if(!(t>10&&t<1000)||g.length<3)return null;return{st:SK[u[0]],n:u[1],d:DK[u[2]],r:{t,g}}}catch(e){return null}}
 const fmt=t=>{t=Math.round(t*10)/10;const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1).replace('.',',')};
@@ -1077,7 +1069,7 @@ function initLook(){HL=new T.SpotLight('#ffe7c2',0,95,.48,.55,1.25);HL.castShado
  // ryškesnės tolimos tekstūros
  const an=renderer.capabilities.getMaxAnisotropy();for(const t of[TX.road,TX.roadC,TX.gravel,TX.grass,TX.grainN])if(t){t.anisotropy=an;t.needsUpdate=true}}
 // šlapias kelias
-function setWet(w){const ms=[world.rm,M.gravelR,M.sandR,M.mudR,world.gm].filter(Boolean);for(const m of ms){const u=m.userData;if(!u.base)u.base={r:m.roughness,c:m.color.clone(),e:m.envMapIntensity};m.roughness=w?Math.min(u.base.r,m===M.gravelR||m===M.sandR?.62:.46):u.base.r;m.color.copy(u.base.c).multiplyScalar(w?(m===world.gm?.8:.55):1);m.envMapIntensity=u.base.e*(w?m===world.gm?1:1.3:1)}}
+function setWet(w){const ms=[world.rm,M.gravelR,M.sandR,world.gm].filter(Boolean);for(const m of ms){const u=m.userData;if(!u.base)u.base={r:m.roughness,c:m.color.clone(),e:m.envMapIntensity};m.roughness=w?Math.min(u.base.r,m===M.gravelR||m===M.sandR?.62:.46):u.base.r;m.color.copy(u.base.c).multiplyScalar(w?(m===world.gm?.8:.55):1);m.envMapIntensity=u.base.e*(w?m===world.gm?1:1.3:1)}}
 function stepLook(dt){const L=G.L;if(!L||!HL)return;const P=bikes[G.drv],night=L.stars;
  const nk=clamp((L.stars||0)*1.6-.15,0,1);HL.intensity=nk*(G.state=='menu'?90:150);HL.angle=.62;HL.penumbra=.85;HL.distance=110;if(nk>0){P.root.updateMatrixWorld(true);HL.position.copy(P.root.localToWorld(new V3(0,1.05,-.6)));HL.target.position.copy(P.root.localToWorld(new V3(0,-.4,-22)));HL.target.updateMatrixWorld()}
  for(const k in bikes)bikes[k].beam.material.opacity=nk*.22;
@@ -1304,7 +1296,7 @@ function makePolice(){const g=makeCar('sedan','#eef0f2'),bl=new T.MeshStandardMa
 
 // --- eismas: traktoriai, dviratininkai, stirnos, radaras ---
 const X={sec:0,secT:0,air0:null,air:0,radar:0,deerOk:0,nm:0};
-function spawnLife(){if(S.city)return;if(S.offroad){world.deer=[.3,.7].map(f=>({s:S.finish*f,on:0,x:0,side:1,g:null}));for(const d of world.deer){d.g=makeDeer();d.g.visible=false;world.g.add(d.g)}return}const CR=rng(S.seed*13+5),fo=!!S.forest,cols=['#3f7d34','#b8352a','#2f5c9c'];
+function spawnLife(){if(S.city)return;const CR=rng(S.seed*13+5),fo=!!S.forest,cols=['#3f7d34','#b8352a','#2f5c9c'];
  for(let i=0;i<(fo?1:2);i++){const c={dir:1,s0:S.finish*(.18+i*.42)+CR()*80,v:7.5,kind:'tractor',lx:2.15,g:makeTractor(cols[CR()*3|0])};c.s=c.s0;world.cars.push(c);world.g.add(c.g)}
  for(let i=0;i<2;i++){const c={dir:1,s0:S.finish*(.33+i*.38)+CR()*60,v:6,kind:'bike',lx:3.05,g:makeCyclist(['#d9541e','#1c6fb8','#2f8a3c'][CR()*3|0])};c.s=c.s0;world.cars.push(c);world.g.add(c.g)}
  world.deer=(fo?[.27,.58,.84]:[.4,.76]).map(f=>({s:S.finish*f,on:0,x:0,side:1,g:null}));for(const d of world.deer){d.g=makeDeer();d.g.visible=false;world.g.add(d.g)}
@@ -1461,7 +1453,7 @@ function photoUI(){const el=$('#phArea');let pts=new Map(),pd=0;el.addEventListe
  $('#phBlur').oninput=e=>{PH.blur=e.target.value/100};$('#phDist').oninput=e=>{PH.dist=+e.target.value};$('#phSave').onclick=photoSave;$('#phBack').onclick=photoClose;$('#pPhoto').onclick=photoOpen}
 // --- žingsniai ---
 function initGfx2(){PN=new PSys(G.hq===false?500:900,false);PA=new PSys(160,true);scene.add(PN.m,PA.m);TRP=new Trail(1600);TRO=new Trail(900);addCones();photoUI()}
-function gfxStage(){buildPuddles();buildFar();cloudify(world.g);TRP&&TRP.clear();TRO&&TRO.clear();ultraStage();qStage();mudWorld()}
+function gfxStage(){buildPuddles();buildFar();cloudify(world.g);TRP&&TRP.clear();TRO&&TRO.clear();ultraStage();qStage()}
 function stepGfx(dt){if(!PN)return;const L=G.L||{};TRM.uniforms.uNow.value=TIME.value;GFXU.px.value=post.main.height/(2*Math.tan(cam.fov*Math.PI/360));GFXU.lit.value=L.stars?.28:L.sunI!=null?clamp(.45+L.sunI*.14,.45,1.05):1;GFXU.rain.value=L.rain?1:0;
  const wx=wxe();GFXU.cone.value=lerp(GFXU.cone.value,wx=='naktis'?.8:wx=='rukas'?.5:wx=='lietus'?.25:0,.05);const oid=opp&&!MP.race&&typeof oppId=='function'?oppId():null;for(const k in bikes){const b=bikes[k];if(!b.cone)continue;let f=0;if(GFXU.cone.value>.02&&b.root.visible&&!(k===oid&&opp&&opp.sh)){b.root.getWorldQuaternion(_tq);_tf.set(0,0,-1).applyQuaternion(_tq);_tv.copy(b.root.position).sub(cam.position).normalize();f=sm(.1,-.55,_tf.dot(_tv))*GFXU.cone.value}b.cone.material.uniforms.uI.value=f;b.cone.visible=f>.01}
  const gust=1+.55*Math.sin(TIME.value*.31)*Math.sin(TIME.value*.137+1.3);GFXU.wind.value=(wx=='lietus'?1.9:wx=='rukas'?.45:1.05)*gust;
@@ -1686,7 +1678,7 @@ function makeBus(col){const P=new Bld(),D=new Bld(),G2=new Bld();
  const sg=new T.Mesh(new T.PlaneGeometry(1.6,.22),new T.MeshBasicMaterial({map:ctex(cnv(256,36,(x,w,h)=>{x.fillStyle='#111';x.fillRect(0,0,w,h);x.fillStyle='#ffb21a';x.font='700 26px Arial';x.fillText('12  MOLĖTAI',8,28)}),true,false)}));sg.position.set(0,2.9,-5.84);sg.rotation.y=Math.PI;g.add(sg);
  for(const s of[-1,1]){const a=new T.Mesh(new T.BoxGeometry(.3,.15,.05),M.white);a.position.set(s*.9,.95,-5.82);const r=new T.Mesh(new T.BoxGeometry(.25,.2,.05),M.red);r.position.set(s*1.05,.95,5.82);g.add(a,r)}
  const sh=new T.Mesh(new T.PlaneGeometry(2.9,12.4),M.shadow);sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);return g}
-function bigTraffic(){if(S.city||S.offroad)return;const CR=rng(S.seed*31+9);const add=(kind,dir,s0,v)=>{const c={dir,s0,s:s0,v,kind,g:kind=='bus'?makeBus(['#d8302a','#1f63c4','#e8b400'][CR()*3|0]):makeTruck(['#e8e8e4','#1f63c4','#b8352a','#2f6b3a'][CR()*4|0])};world.cars.push(c);world.g.add(c.g)};
+function bigTraffic(){if(S.city)return;const CR=rng(S.seed*31+9);const add=(kind,dir,s0,v)=>{const c={dir,s0,s:s0,v,kind,g:kind=='bus'?makeBus(['#d8302a','#1f63c4','#e8b400'][CR()*3|0]):makeTruck(['#e8e8e4','#1f63c4','#b8352a','#2f6b3a'][CR()*4|0])};world.cars.push(c);world.g.add(c.g)};
  const n=Math.max(1,Math.round(S.len/1400));for(let i=0;i<n;i++){add(CR()<.6?'truck':'bus',-1,S.finish*(.2+i*.6/n)+CR()*120,13);if(!S.forest)add(CR()<.7?'truck':'bus',1,S.finish*(.45+i*.4/n)+CR()*90,12)}
  for(const c of world.cars)if(c.kind=='sedan'||c.kind=='van')carExtras(c.g,c.kind)}
 
@@ -1742,47 +1734,7 @@ function stepGauge(dt){GG.t-=dt;if(GG.t>0||!$('#gSpd')||!B)return;GG.t=1/30;cons
 // --- žingsniai ---
 function initQ(){initFarSun();upMaterials();initStudio();initGauge()}
 function qStage(){bigTraffic();roadDecals();countryside();if(SUNF)SUNF.shadow.needsUpdate=true}
-function stepQ(dt){stepMud(dt);stepFarSun();stepStudio(dt);stepGauge(dt)}
-// ---------- v16: Purvynų trasa ----------
-// kaip kiekvienas motociklas susitvarko su purvu (1 = enduro)
-const MUDK={enduro:1,lukas:.78,street:.55,britva:.38,coper:.32,eimantas:.3,edgaras:.25};
-function mudAt(st,s){for(const m of st.mud||[])if(s>=m[0]&&s<m[1]){const e=Math.min(s-m[0],m[1]-s);return m[2]*Math.min(1,e/8)}return 0}
-function mudF(st,s){let f=.62;const d=mudAt(st,s);f*=1-.55*d;for(const l of st.logs||[])if(Math.abs(s-l)<7)f=Math.min(f,.16);return f}
-function mudV(b){const ab=MUDK[b.k]??.5,d=mudAt(S,b.s);return (.75+.25*ab)*(1-d*(.75-.45*ab))}
-function holesFor(st){if(st._holes)return st._holes;const R=rng(st.seed*61+7),h=[];for(let s=90;s<st.finish-40;s+=22+R()*34){if((st.logs||[]).some(l=>Math.abs(l-s)<12))continue;const inM=mudAt(st,s)>0;h.push({s,x:(R()-.5)*5.4,r:inM?.9+R()*.6:.55+R()*.45,d:inM?.35:.22});if(R()<.35)h.push({s:s+3+R()*4,x:(R()-.5)*5.4,r:.5+R()*.4,d:.2})}return st._holes=h}
-function mudStep(b,i,dt,H,s00){const ab=MUDK[b.k]??.5,me=b===B,d=mudAt(S,b.s),gas=i.gas||0,st=Math.abs(i.steer||0);
- if(d>0){const cap=lerp(4.5,13.5,ab)*(1-.3*d);if(b.v>cap)b.v-=(b.v-cap)*2.4*dt;
-  if(ab<.45&&d>.75&&gas>.3&&b.v<3.5)b.v=Math.max(b.v,1.4+ab*2);
-  b.wob+=dt*d*(1.2-ab)*(.5+gas*.8+st)*sm(2,8,b.v)*2.1;b.psi+=Math.sin(b.t*3.1+b.s*.3)*d*(1.1-ab)*.35*dt*sm(1,6,b.v)}
- for(const h of holesFor(S)){if(s00<h.s&&b.s>=h.s&&Math.abs(b.x-h.x)<h.r&&!b.air){const lim=lerp(4.2,12.5,ab)*Math.pow(H.j||1,.3);if(b.v>lim&&b.inv<=0){if(me)toast('Duobė!','bad');return 2}b.v*=.82;b.psi+=(Math.random()-.5)*.08*(1.2-ab);b.wob+=.25*(1.2-ab);if(me){onBump();if(bikes[G.drv]&&bikes[G.drv].sus)bikes[G.drv].sus.vf+=.9}}}
- for(const l of S.logs||[]){if(s00<l&&b.s>=l&&!b.air){const lim=lerp(3.4,10.5,ab);if(b.v>lim&&b.inv<=0){if(me)toast('Rąstas!','bad');return 2}b.v*=.55;b.wob+=.3*(1.15-ab);if(me){onBump();const P=bikes[G.drv];if(P&&P.sus){P.sus.vf+=1.4;P.sus.vr+=1.2}}}}
- return 0}
-
-// --- vaizdas: purvas, klampynės, duobės, rąstai, šakos ---
-function mudWorld(){if(!S.offroad)return;const R=rng(S.seed*71+5);
- // rąstai skersai kelio
- const lb=new Bld();lb.cyl('#6b5238',.3,.34,10,0,0,0,0,0,Math.PI/2,12);for(let k=0;k<7;k++){const x=-4+k*1.3,a=R()*6;lb.tube('#5d4630',[x,0,0],[x+(R()-.5)*.6,Math.sin(a)*1.1+.3,Math.cos(a)*1.1],.06,.03,5)}lb.cyl('#4a3a28',1.2,1.2,.35,5.1,.2,0,0,0,Math.PI/2,14);for(let k=0;k<9;k++){const a=k/9*TAU;lb.tube('#3d2f20',[5.1,.2,0],[5.4,.2+Math.sin(a)*1.6,Math.cos(a)*1.6],.07,.02,4)}
- const lg=lb.geo(),lm=[];for(const s of S.logs){const p=at(s,0);lm.push(new M4().compose(new V3(p.x,p.y+.28,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,-p.h+(R()-.5)*.35,0)),new V3(1,1,1)))}
- const li=new T.InstancedMesh(lg,M.matte,lm.length);lm.forEach((m,i)=>li.setMatrixAt(i,m));li.castShadow=true;li.receiveShadow=true;world.g.add(li);
- // duobės su vandeniu ir klampynių balos
- const ht=ctex(cnv(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const gr=g.createRadialGradient(w/2,h/2,w*.1,w/2,h/2,w*.5);gr.addColorStop(0,'rgba(20,14,8,1)');gr.addColorStop(.55,'rgba(38,26,14,.95)');gr.addColorStop(.85,'rgba(60,44,26,.6)');gr.addColorStop(1,'rgba(60,44,26,0)');g.fillStyle=gr;g.beginPath();g.arc(w/2,h/2,w*.5,0,TAU);g.fill()}),true,false);
- const hm=new T.MeshStandardMaterial({map:ht,transparent:true,depthWrite:false,roughness:.4,metalness:0,envMapIntensity:.7,color:'#9a8a78',polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
- const pg=new T.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);const H=holesFor(S),hl=[];for(const h of H){const p=at(h.s,h.x);hl.push(new M4().compose(new V3(p.x,p.y+.02,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,R()*6,0)),new V3(h.r*2.3,1,h.r*2.1)))}
- for(const m of S.mud)for(let s=m[0]+6;s<m[1]-4;s+=5+R()*6){const x=(R()-.5)*5.6,p=at(s,x),sz=2+R()*3.5*m[2];hl.push(new M4().compose(new V3(p.x,p.y+.018,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,R()*6,0)),new V3(sz,1,sz*(1.2+R()))))}
- const hi=new T.InstancedMesh(pg,hm,hl.length);hl.forEach((m,i)=>hi.setMatrixAt(i,m));hi.receiveShadow=true;hi.renderOrder=1;world.g.add(hi);
- // šakos ant kelio ir krūmai pakraščiuose
- const bb=new Bld();bb.tube('#5a4430',[-.7,0,0],[.7,.05,.05],.035,.02,5);bb.tube('#5a4430',[-.1,.02,0],[.25,.04,.4],.02,.01,4);bb.tube('#5a4430',[.3,.03,0],[.5,.05,-.3],.018,.01,4);
- const bl=[];for(let s=40;s<S.finish;s+=4+R()*7){const x=(R()-.5)*7.2,p=at(s,x);bl.push(new M4().compose(new V3(p.x,p.y+.04,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,R()*6,0)),new V3(.7+R()*.9,1,1)))}
- const bi=new T.InstancedMesh(bb.geo(),M.matte,bl.length);bl.forEach((m,i)=>bi.setMatrixAt(i,m));bi.receiveShadow=true;world.g.add(bi);
- const sh=new Bld();for(let k=0;k<6;k++){const a=k/6*TAU;sh.tube('#3e4a24',[0,0,0],[Math.cos(a)*.7,.9+R()*.5,Math.sin(a)*.7],.05,.015,4)}sh.ball('#3f5526',0,.9,0,.75,1.2,.75,1.2);sh.ball('#4d6430',.3,1.1,.2,.5);sh.ball('#35491f',-.3,.8,-.2,.55);
- const sl=[];for(let s=20;s<S.finish+30;s+=3+R()*5){for(const sd of[-1,1]){if(R()<.4)continue;const x=sd*(4.3+R()*3.5),p=at(s,x);sl.push(new M4().compose(new V3(p.x,ground(s,x,p.x,p.z)-.1,p.z),new T.Quaternion().setFromEuler(new T.Euler(0,R()*6,0)),new V3(.8+R()*.8,.7+R()*.8,.8+R()*.8)))}}
- const si=new T.InstancedMesh(sh.geo(),M.matte,sl.length);sl.forEach((m,i)=>si.setMatrixAt(i,m));si.castShadow=true;si.receiveShadow=true;world.g.add(si);
- // ženklai
- sign(30,6.4,['PURVYNAI'],{w:2.6,h:.7});sign(70,6.8,['Tik enduro','ir drąsiems'],{w:2.8,h:1.1,bg:'#7a4a22',fg:'#fff'});sign(S.finish-60,6.6,['GALAS'],{w:2.2,h:.7})}
-
-// --- purvo efektai važiuojant ---
-function stepMud(dt){if(!S.offroad||G.state!='ride'||!B||B.crash>0)return;const d=mudAt(S,B.s),bk=bikes[G.drv];if(!bk)return;const w=bk.wear;if(d>0){w.uWM.value=Math.min(1,w.uWM.value+dt*.4);w.uMud.value=Math.min(.75,w.uMud.value+dt*.05*d)}
- if(d>0&&B.v>2&&PN){bk.wr.getWorldPosition(_tv);bk.root.getWorldQuaternion(_tq);_tf.set(0,0,-1).applyQuaternion(_tq);const n=B.v*dt*2.4*d;for(let k=0;k<n;k++)PN.emit(_tv.x+(Math.random()-.5)*.2,_tv.y-bk.rr*.5,_tv.z+(Math.random()-.5)*.2,-_tf.x*B.v*.35+(Math.random()-.5)*2,1+Math.random()*2.2,-_tf.z*B.v*.35+(Math.random()-.5)*2,.7,.08,.14,.85,.24,.17,.1,9.8)}}
+function stepQ(dt){stepFarSun();stepStudio(dt);stepGauge(dt)}
 // ---------- eiga ----------
 const show=id=>{for(const s of['load','menu','drink','hud','result','board','pinbox','lobby','namebox','pausebox','lookbox'])$('#'+s).hidden=s!==id&&!(s=='hud'&&id=='pausebox')};
 const plural=n=>n==1?'1 alus':n+' alaus';
@@ -1841,7 +1793,7 @@ function tick(dt){G.fdt=dt;
  if(G.state=='ride'){
   if(B.crash>0){B.t+=dt;B.crash-=dt;const f=crashFx;f.t+=dt;f.v=Math.max(0,f.v-dt*14);B.s+=f.v*Math.cos(f.psi)*dt;B.x=clamp(B.x+f.v*Math.sin(f.psi)*dt,-11,11);B.v=f.v;if(B.crash<=0){endWreck(bikes[G.drv]);camS.init=false;B.x=B.bus?1.6:1.75;B.psi=0;B.lean=0;B.sf=0;B.v=9;B.wob=0;B.inv=2.2;crashFx=null}}
   else{acc+=dt;const st=1/120;let ds0=B.s;while(acc>=st){acc-=st;if(stepB(B,i,st,G.n)){crash();break}}B.ds=B.s-ds0}
-  while(ghostRec.length<=Math.floor(B.t)&&ghostRec.length<600)ghostRec.push([B.s,B.x]);
+  while(ghostRec.length<=Math.floor(B.t)&&ghostRec.length<250)ghostRec.push([B.s,B.x]);
   if(MP.race)mpContact();else if(!opp.none){if(opp.crash>0){opp.crash-=dt;opp.dly=(opp.dly||0)+dt;if(opp.crash<=0){endWreck(bikes[oppId()]);opp.cd=2}}const[os,ox]=oppPos(Math.max(0,B.t-(opp.dly||0)));opp.ds=os-opp.s;opp.s=Math.max(opp.s,os);opp.vv=lerp(opp.vv||0,Math.max(0,opp.ds)/dt,.2);let tx=ox;if(!opp.sh&&Math.abs(os-B.s)<(B.bus?11:5)&&Math.abs(ox-B.x)<(B.bus?2.2:1.3))tx=B.x+(B.x>0?-1:1)*(B.bus?2.4:1.6);opp.x=opp.ghost?ox:lerp(opp.x,tx,Math.min(1,dt*1.3));if(opp.push){opp.x+=opp.push*dt*3;opp.push*=.92}oppContact(dt)}if(B.crash<=0&&i.brake&&B.v>10){const q=at(B.s,B.x,{});addSkid(q.x,q.y+.01,q.z,-q.h,1)}
   if(B.s>=S.finish&&B.crash<=0)finish();
  }else if(G.state=='result'){B.t+=0;B.v=Math.max(0,B.v-dt*11);B.s=Math.min(S.len+60,B.s+B.v*dt);B.x=lerp(B.x,1.75,dt);B.psi*=.9;B.lean*=.9;B.vl=0;B.ds=B.v*dt}
@@ -1898,7 +1850,7 @@ async function flushQ(){if(!ONLINE||!QU.length)return;net('Siunčiamas laikas…
  board=null;bB=team()?'r':'p';const b=await loadBoard();const me=b&&b.filter(x=>x.st==G.stage&&x.n==G.n).sort((x,y)=>x.t-y.t).findIndex(x=>x.name.toLowerCase()==who().toLowerCase()&&x.n==G.n);net(me>=0?(kept?'Lentelėje lieka geresnis tavo laikas. ':'Įkelta! ')+(me+1)+' vieta: '+STAGES[G.stage].name+', '+plural(G.n)+'.':'Įkelta į lentelę.')}
 // kiekvienas startas skaičiuojamas, net jei neužbaigtas
 function countStart(){countStarts();G.sid=null;if(!ONLINE)return;const pub=!team()&&!MP.race;if(pub&&!NAME)return;const me=G.sid={ok:0};rpc('jm_start',{b:{pub,name:NAME,pin:PIN,st:G.stage,n:G.n,d:G.drv}}).then(r=>{if(r.ok)me.ok=1}).catch(()=>{})}
-function submitRun(t){net('');$('#rNet').hidden=!ONLINE;if(!ONLINE)return;const pub=!team()&&!MP.race;QU.push({pub,s:G.sid&&G.sid.ok?1:0,name:pub?NAME:RIDERS[G.drv].n,st:G.stage,n:G.n,d:G.drv,t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),ach:achStr()||undefined,day:dOn()?G.daily.day:undefined,g:(ghostRec.length>600?[...ghostRec.slice(0,599),ghostRec[ghostRec.length-1]]:ghostRec).map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});saveQ();flushQ()}
+function submitRun(t){net('');$('#rNet').hidden=!ONLINE;if(!ONLINE)return;const pub=!team()&&!MP.race;QU.push({pub,s:G.sid&&G.sid.ok?1:0,name:pub?NAME:RIDERS[G.drv].n,st:G.stage,n:G.n,d:G.drv,t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),ach:achStr()||undefined,day:dOn()?G.daily.day:undefined,g:(ghostRec.length>250?[...ghostRec.slice(0,249),ghostRec[ghostRec.length-1]]:ghostRec).map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});saveQ();flushQ()}
 async function loadBoard(){try{const r=await rpc('jm_board',{b:bB});if(!r.ok)throw 0;const J=await r.json();BACH=J.ach||{};BDAY=Array.isArray(J.day)?J.day:[];board=J.rows.filter(x=>SK.includes(x.st)&&DK.includes(x.d)&&x.n>=1&&x.n<=6&&x.t>0&&typeof x.name=='string');return board}catch(e){board=null;return null}}
 async function openBoard(){if(!team())bB='p';$('#bdE').hidden=!PIN;bS=bS??'';G.state='menu';show('board');drawBoard();$('#bdM').textContent='Kraunama…';await loadBoard();drawBoard();if(QU.length&&PIN)flushQ()}
 const medal=(i,t)=>{const e=document.createElement('span');e.className='md m'+i;e.textContent=t??i;return e};

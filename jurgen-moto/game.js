@@ -926,19 +926,19 @@ function bindInput(){
  const pad=$('#pads');const st=inp.tp;
  const gasAt=(p)=>{const dy=p.y0-p.y;p.brake=dy<-55?1:0;p.gas=p.brake?0:clamp(.8+dy/90,.25,1)};
  pad.addEventListener('pointerdown',e=>{e.preventDefault();audio();try{pad.setPointerCapture(e.pointerId)}catch(_){}
-  const w=innerWidth;const br=$('#bBrake').getBoundingClientRect();const inB=e.clientX>br.left-6&&e.clientX<br.right+6&&e.clientY>br.top-6&&e.clientY<br.bottom+6;
-  st[e.pointerId]={k:inB?'b':e.clientX<w*.5?'s':'g',x0:e.clientX,x:e.clientX,y0:e.clientY,y:e.clientY};const p=st[e.pointerId];if(p.k=='g')gasAt(p);upd()});
+  const w=innerWidth;const br=$('#bBrake').getBoundingClientRect();const inB=e.clientX>br.left-6&&e.clientX<br.right+6&&e.clientY>br.top-6&&e.clientY<br.bottom+6;const hitEl=id=>{const el=$(id);if(!el||el.hidden)return false;const r=el.getBoundingClientRect();return e.clientX>r.left-6&&e.clientX<r.right+6&&e.clientY>r.top-6&&e.clientY<r.bottom+6};if(hitEl('#bUp')){G.shiftReq=1;return}if(hitEl('#bDn')){G.shiftReq=-1;return}const inR=hitEl('#bRear');
+  st[e.pointerId]={k:inR?'r':inB?'b':e.clientX<w*.5?'s':'g',x0:e.clientX,x:e.clientX,y0:e.clientY,y:e.clientY};const p=st[e.pointerId];if(p.k=='g')gasAt(p);upd()});
  pad.addEventListener('pointermove',e=>{const p=st[e.pointerId];if(!p)return;p.x=e.clientX;p.y=e.clientY;if(p.k=='s'){const m=R();if(p.x-p.x0>m)p.x0=p.x-m;if(p.x0-p.x>m)p.x0=p.x+m}if(p.k=='g')gasAt(p);upd()});
  const R=()=>clamp(innerWidth*.16,56,84);
  const up=e=>{delete st[e.pointerId];upd()};['pointerup','pointercancel','lostpointercapture'].forEach(k=>pad.addEventListener(k,up));
- function upd(){let s=0,g=0,b=0,sp=null;for(const k in st){const p=st[k];if(p.k=='s'){s=clamp((p.x-p.x0)/R(),-1,1);sp=p}if(p.k=='g'){g=Math.max(g,p.gas);b=Math.max(b,p.brake)}if(p.k=='b')b=1}inp.steer=s;inp.gas=g;inp.brake=b;
+ function upd(){let s=0,g=0,b=0,rb=0,sp=null;for(const k in st){const p=st[k];if(p.k=='s'){s=clamp((p.x-p.x0)/R(),-1,1);sp=p}if(p.k=='g'){g=Math.max(g,p.gas);b=Math.max(b,p.brake)}if(p.k=='b')b=1;if(p.k=='r')rb=1}inp.steer=s;inp.gas=g;inp.brake=b;inp.rb=rb;$('#bRear').classList.toggle('on',rb>0);
   const kn=$('#knob'),sb=$('#steer');if(sp){sb.style.left=clamp(sp.x0,90,innerWidth*.5-20)+'px';sb.style.top=clamp(sp.y0,80,innerHeight-60)+'px';sb.style.bottom='auto';sb.classList.add('on')}else{sb.removeAttribute('style');sb.classList.remove('on')}kn.style.transform=`translateX(${s*R()}px)`;$('#bGas').style.setProperty('--g',g);$('#bGas').classList.toggle('on',g>0);$('#bBrake').classList.toggle('on',b>0)}
  inp.reset=()=>{for(const k in st)delete st[k];upd()};
  addEventListener('keydown',e=>{inp.keys[e.code]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&G.state=='ride')e.preventDefault();if(e.code=='Escape'&&G.state=='ride')pause()});addEventListener('keyup',e=>{inp.keys[e.code]=0});addEventListener('blur',()=>{inp.keys={}});
  document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state=='ride')pause()});
  pad.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 }
-function readInput(){const k=inp.keys,ks=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0);inp.ks=lerp(inp.ks||0,ks,.16);return{steer:clamp(inp.steer+inp.ks,-1,1),gas:Math.max(inp.gas,k.ArrowUp||k.KeyW?1:0),brake:Math.max(inp.brake,k.ArrowDown||k.KeyS||k.Space?1:0)}}
+function readInput(){const k=inp.keys,ks=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0);inp.ks=lerp(inp.ks||0,ks,.16);return{steer:clamp(inp.steer+inp.ks,-1,1),gas:Math.max(inp.gas,k.ArrowUp||k.KeyW?1:0),brake:Math.max(inp.brake,k.ArrowDown||k.KeyS||k.Space?1:0),rb:Math.max(inp.rb||0,k.ShiftLeft||k.ShiftRight||k.KeyR?1:0)}}
 // ---------- fizika ----------
 const newB=()=>({s:10,x:1.75,v:0,psi:0,lean:0,sf:0,gas:0,t:0,hic:5,kick:0,inv:0,crash:0,off:false,near:{},wob:0,shake:0,crashes:0,air:0,h:0});
 let B=newB();
@@ -954,14 +954,14 @@ function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i
  const wo=b.wob||0;let kick=0;if(b.hicT>0){b.hicT-=dt;kick=b.kick}
  const u=clamp(b.sf+(sway+kick)*sm(4,18,b.v),-1.15,1.15),cu=Math.sign(u)*Math.pow(Math.abs(u),1.25);
  b.gas+=(i.gas-b.gas)*Math.min(1,dt*7);const gas=b.gas*(1-D*.12*(1+Math.sin(t*3.1)));
- const vmax=S.vmax*(1+.015*n)*H.v*(gr?.45+.53*dg:1)*(GFXU.ice&&!gr?.95:1);
- b.v+=gas*lerp(10.5*H.a*(gr?.6+.4*dg:1),0,Math.pow(clamp(b.v/vmax,0,1),1.7))*dt-(.35+b.v*b.v*.0007)*(1-gas*.9)*dt;
- if(i.gas<.05)b.v-=(1.6+b.v*.045)*dt;if(i.brake)b.v-=13*dt;
- const rq=at(b.s),k=rq.k;b.v-=rq.g*6*dt;b.v=Math.max(0,b.v);
- const tl=cu*.9;b.lean+=(tl-b.lean)*Math.min(1,dt*(5.2-1.6*D)*H.r);
+ const vmax=S.vmax*(1+.015*n)*H.v*(gr?.45+.53*dg:1)*(GFXU.ice&&!gr?.95:1);b.n4=Math.max(0,n-3)*.3;const pm=physPre(b,i,dt,H,gr,vmax),sf=surf(b,gr),vmx=vmax*pm.vm;
+ b.v+=gas*lerp(10.5*H.a*(gr?.6+.4*dg:1)*pm.a,0,Math.pow(clamp(b.v/vmx,0,1),1.7))*dt-(.35+b.v*b.v*.0007)*(1-gas*.9)*dt;
+ if(i.gas<.05)b.v-=(1.6+b.v*.045)*pm.eb*dt;physBrake(b,i,dt,gr,sf);
+ const rq=at(b.s),k=rq.k;b.v-=rq.g*8.2*dt;b.v=Math.max(0,b.v);
+ const tl=cu*.9;b.lean+=(tl*(1-Math.min(.85,Math.max(0,b.wp||0)*1.3))-b.lean)*Math.min(1,dt*(5.2-1.6*D)*H.r*lerp(1.35,.72,sm(8,45,b.v)));
  const kb=(b.off?1-.4*(H.o||1):1)*H.g*(gr?.9*dg:1)*(GFXU.ice?.86:1)*9.81*1.38*Math.tan(b.lean)/Math.max(b.v,11)**2;const as=.5-.26*D;
  b.psi+=(b.v*(kb-k*(1-as)))*dt;
- const al=(1.5-.75*D)*(1-.75*Math.min(1,Math.abs(i.steer)*1.4));b.psi-=b.psi*al*dt;b.psi=clamp(b.psi,-.6,.6);
+ const al=(1.5-.75*D)*(1-.75*Math.min(1,Math.abs(i.steer)*1.4));b.psi-=b.psi*al*dt;b.psi=clamp(b.psi,-.6,.6);physMid(b,i,dt,H,gr,sf);b.psi=clamp(b.psi,-.6,.6);
  b.psi+=(Math.sin(b.t*13)*.55+Math.sin(b.t*21+1)*.3)*wo*dt*sm(5,20,b.v)*1.5;const pv=b.x,wasOff=b.off;b.x+=b.v*Math.sin(b.psi)*1.15*dt;b.s+=b.v*Math.cos(b.psi)/(1-clamp(b.x*k,-.4,.4))*dt;
  b.vl=Math.atan(b.v*b.v*(kb+as*k)/9.81/1.38);
  const ax=Math.abs(b.x);b.off=ax>4.25;b.vl+=Math.sin(b.t*15)*wo*.16;
@@ -977,10 +977,10 @@ function stepB(b,i,dt,n,seed=0){const H=CH[b.k]||CH0;if(b.nopow>0){b.nopow-=dt;i
  if(b.off){b.v-=(S.city?3:5+b.v*.2)*(H.o||1)*dt;if(b.v<3.5&&gas>.2)b.v=3.5}
  const sg=Math.sign(b.x);let wall=S.city?(sg<0?10.4:8):8.4;const ww=S.waters.find(w=>w.side==sg&&b.s>w.s0-20&&b.s<w.s1+20);if(ww&&!S.city)wall=4.75;
  if(ax>wall){const hard=ww&&!S.city?(Math.abs(b.psi)*b.v>6.5):b.v>13;b.x=sg*wall;if(hard&&b.inv<=0)ev=1;else{if(b.psi*sg>0)b.psi*=-.35;b.v-=b.v*1.1*dt+2*dt;b.scrape=.1}}
- b.inv-=dt;return ev}
+ if(!ev)ev=physEnd(b);b.inv-=dt;return ev}
 // skrydis nuo tramplyno
-function stepAir(b,i,dt,H){const q=at(b.s),k=q.k;b.vy-=12*dt;b.yw+=b.vy*dt;b.sf+=(i.steer-b.sf)*Math.min(1,dt*6);b.gas=lerp(b.gas,i.gas,Math.min(1,dt*7));b.psi=clamp(b.psi-b.v*k*dt+b.sf*.16*dt,-.6,.6);b.x=clamp(b.x+b.v*Math.sin(b.psi)*1.15*dt,-8.4,8.4);b.s+=b.v*Math.cos(b.psi)*dt;b.v=Math.max(0,b.v-.5*dt);b.lean*=1-dt*.8;b.vl=(b.vl||0)*(1-dt*.8);b.off=false;b.inv-=dt;
- const g=at(b.s);b.h=b.yw-g.y;if(b.h>0)return 0;const hit=Math.max(0,g.g*b.v-b.vy),j=H.j||1;b.air=0;b.h=0;b.land=Math.min(1,hit*.12);if(b===B)onLand(b.s-b.a0,hit/j);if(b.inv<=0&&(hit>10.5*j||Math.abs(b.psi)>.34))return 1;b.wob=Math.min(1.35,(b.wob||0)+Math.max(0,hit-2.5)*.085/j);b.v*=1-Math.min(.12,hit*.008/j);return 0}
+function stepAir(b,i,dt,H){const q=at(b.s),k=q.k;airPitch(b,i,dt);b.vy-=12*dt;b.yw+=b.vy*dt;b.sf+=(i.steer-b.sf)*Math.min(1,dt*6);b.gas=lerp(b.gas,i.gas,Math.min(1,dt*7));b.psi=clamp(b.psi-b.v*k*dt+b.sf*.16*dt,-.6,.6);b.x=clamp(b.x+b.v*Math.sin(b.psi)*1.15*dt,-8.4,8.4);b.s+=b.v*Math.cos(b.psi)*dt;b.v=Math.max(0,b.v-.5*dt);b.lean*=1-dt*.8;b.vl=(b.vl||0)*(1-dt*.8);b.off=false;b.inv-=dt;
+ const g=at(b.s);b.h=b.yw-g.y;if(b.h>0)return 0;const hit=Math.max(0,g.g*b.v-b.vy),j=H.j||1;b.air=0;b.h=0;b.land=Math.min(1,hit*.12);if(b===B)onLand(b.s-b.a0,hit/j);if(b.inv<=0&&(hit>10.5*j||Math.abs(b.psi)>.34)){b.ap=null;b.wp=0;if(b===B&&hit>8)maybeFlat(25);return 1}if(airLand(b,g))return 1;if(b===B&&hit>7.5)maybeFlat(22);b.wob=Math.min(1.35,(b.wob||0)+Math.max(0,hit-2.5)*.085/j);b.v*=1-Math.min(.12,hit*.008/j);return 0}
 // greičio profilis draugui
 const tAt=s=>{const i=clamp(s/DS,6,S.n-2),k=i|0;return lerp(S.tp[k],S.tp[k+1],i-k)};
 function sAtT(t){let a=6,b=S.n-1;while(b-a>1){const m=a+b>>1;S.tp[m]<t?a=m:b=m}return (a+clamp((t-S.tp[a])/Math.max(1e-4,S.tp[b]-S.tp[a]),0,1))*DS}
@@ -1077,6 +1077,7 @@ function stepLook(dt){const L=G.L;if(!L||!HL)return;const P=bikes[G.drv],night=L
  const B2=B||{v:0,psi:0},h=at(B2.s||0).h+(B2.psi||0);WXU.vel.value.set(Math.sin(h)*(B2.v||0),0,-Math.cos(h)*(B2.v||0)).multiplyScalar(G.state=='ride'?1:0);
  WXU.leaf.value=lerp(WXU.leaf.value,!S.city&&!S.coast&&!L.rain&&G.state!='drink'?1:0,.05);LEAF.visible=WXU.leaf.value>.01;post.u.rn.value=lerp(post.u.rn.value,L.rain&&G.state=='ride'?1:0,.03)}
 rollWx();
+const WRK={ct:null};
 // ---------- susidūrimai, nuolaužos, ugnis ----------
 let wrecks=[],spk=null,fxs=[],skid=null,flashL=null,skN=0,skLast=null;
 function initFx(){
@@ -1101,7 +1102,7 @@ function uncrumple(g){g.traverse(o=>{if(o.userData.og){o.geometry.dispose();o.ge
 // kūnai ore
 function startWreck(bk,vx,vy,vz,pow,s){if(wrecks.some(w=>w.bk===bk))return;bk.root.visible=true;bk.root.updateMatrixWorld(true);
  const mk=(obj,c,rest,kind)=>{const g=new T.Group(),par=obj.parent,sv={p:obj.position.clone(),r:obj.rotation.clone()};g.position.copy(obj.localToWorld(c.clone()));obj.getWorldQuaternion(g.quaternion);scene.add(g);g.add(obj);obj.position.copy(c).negate();obj.rotation.set(0,0,0);const R=()=>(Math.random()-.5),b=kind=='bus',f=b?.25:1;
-  return{obj,par,sv,g,rest,kind,s,v:new V3(vx*(kind=='rider'?1:.8)+R()*2*f,vy*(kind=='rider'?1.25:b?.35:.8),vz*(kind=='rider'?1:.8)+R()*2*f),w:b?new V3(R()*.3,R()*1.2,0).addScaledVector(new V3(Math.sin(bk.root.rotation.y),0,Math.cos(bk.root.rotation.y)),(R()>0?1:-1)*1.7):new V3(R()*(6+pow*.25),R()*(5+pow*.2),R()*(7+pow*.25)),ground:false}};
+  const hi=WRK.ct=='high',lo=WRK.ct=='low';return{obj,par,sv,g,rest,kind,s,v:new V3(vx*(kind=='rider'?(hi?1.15:1):lo?.95:.8)+R()*2*f,vy*(kind=='rider'?(hi?1.6:1.25):b?.35:.8),vz*(kind=='rider'?(hi?1.15:1):lo?.95:.8)+R()*2*f),w:b?new V3(R()*.3,R()*1.2,0).addScaledVector(new V3(Math.sin(bk.root.rotation.y),0,Math.cos(bk.root.rotation.y)),(R()>0?1:-1)*1.7):new V3(R()*(6+pow*.25),R()*(5+pow*.2),R()*(7+pow*.25)),ground:false}};
  const it=[mk(bk.body,bk.bus?new V3(0,1.5,3.4):new V3(0,.55,0),bk.bus?[1.28,.22]:[.24,.31],bk.bus?'bus':'bike')];if(!bk.bus)it.push(mk(bk.rd,new V3(0,1.05,.15),[.2,.8],'rider'));
  wrecks.push({bk,it,t:0});bendBike(bk,pow);bk.root.visible=false;impact(it[0].g.position.x,it[0].g.position.y,it[0].g.position.z,pow,vx,vz);crumple(it[0].g,it[0].g.position.clone().add(new V3(vx,0,vz).normalize().multiplyScalar(bk.bus?4.5:.7)),bk.bus?3.2:.75,bk.bus?.9:.16)}
 function endWreck(bk){wrecks=wrecks.filter(w=>{if(w.bk!==bk)return true;for(const i of w.it){uncrumple(i.g);i.par.add(i.obj);i.obj.position.copy(i.sv.p);i.obj.rotation.copy(i.sv.r);scene.remove(i.g)}bk.up.rotation.set(0,0,0);bk.hd.rotation.set(0,0,0);bk._wreck=0;const lm=bk.rd&&bk.rd.userData.limbs;if(lm)for(const k of['aL','aR','lL','lR'])lm[k].rotation.set(0,0,0);return false})}
@@ -1131,7 +1132,7 @@ function addSkid(x,y,z,yaw,len){if(skLast&&Math.hypot(x-skLast.x,z-skLast.z)<.5)
 function hitCar(c,x){const rel=B.v-c.dir*c.v,p=c.g.position,side=Math.sign(B.x-x)||1,P=bikes[G.drv],ip=new V3().copy(P.root.position).lerp(p,.5);ip.y=p.y+.8;
  const bus=B.bus;c.hit={t:0,v:c.dir*c.v+rel*(bus?.75:.3),x:0,vx:-side*(bus?5:1.8),yaw:0,w:-side*(bus?3.2:1.1)*Math.min(1.4,Math.abs(rel)/25),roll:0,rt:bus&&Math.abs(rel)>18?side*1.5:0};crumple(c.g,ip,1.9,.75);impact(ip.x,ip.y,ip.z,Math.abs(rel),Math.sin(at(B.s).h)*B.v,-Math.cos(at(B.s).h)*B.v);
  if(bus&&Math.abs(rel)<52){sfx('crash');B.v*=.62;dropPoles();B.wob=Math.min(1.3,(B.wob||0)+.5);crumple(P.body,P.body.localToWorld(new V3(side*-.5,1,-2.4)),1.7,.4);G.slow=.35;toast('Taranas!','ok');return}
- if(Math.abs(rel)>30)explode(ip.x,ip.y-.3,ip.z);crash(side,Math.abs(rel))}
+ if(sideSwipe(c,x))return;if(Math.abs(rel)>30)explode(ip.x,ip.y-.3,ip.z);crash(side,Math.abs(rel))}
 // susidūrimas su draugu
 function wreckOpp(vx,vz,pow){wear(oppId(),.35,.25);if(bikes[oppId()].bus)dropPoles();opp.crash=3.2;opp.hits=0;startWreck(bikes[oppId()],vx,3+pow*.1,vz,pow);sfx('crash')}
 function oppContact(dt){if(!opp||opp.sh||opp.crash>0||B.crash>0||B.inv>0||B.t<2.5)return;opp.cd=(opp.cd||0)-dt;const ob=bikes[oppId()].bus,ext=b=>b?[2.5,9.3,1.25]:[1.1,1.1,.42],a=ext(B.bus),o=ext(ob);
@@ -1436,9 +1437,10 @@ function buildFar(){world.turb=[];const WIN=[],CH2=[],VIL=[];world.vf={vil:VIL,w
  const hm=new T.MeshStandardMaterial({vertexColors:false,roughness:.85}),rm2=new T.MeshStandardMaterial({roughness:.75}),cm=new T.MeshStandardMaterial({color:'#efeae0',roughness:.8}),spm=new T.MeshStandardMaterial({color:'#5d6b62',roughness:.5,metalness:.3});
  mk(hb,hs,hm,1);mk(rb,rf,rm2,1);mk(cg,ch,cm);mk(sp,tw,spm);mk(hb,chm,new T.MeshStandardMaterial({color:'#7a5a4a',roughness:.9}))}
 // --- vairuotojo gyvumas ---
-function riderPose(bk,o){const lm=bk.rd&&bk.rd.userData.limbs;if(bk._upY==null)bk._upY=bk.up.position.y;const dt=bk._dt||.016,v=bk._sp||0;
- const tfd=v<.45&&!o.air?1:0;bk._fd=(bk._fd||0)+(tfd-(bk._fd||0))*Math.min(1,dt*4);const st=o.air?1:0;bk._st=(bk._st||0)+(st-(bk._st||0))*Math.min(1,dt*6);
+const _pp=new V3(),_pY=new V3(0,1,0);function riderPose(bk,o){const lm=bk.rd&&bk.rd.userData.limbs;if(bk._upY==null)bk._upY=bk.up.position.y;const dt=bk._dt||.016,v=bk._sp||0;
+ const tfd=v<.45&&!o.air&&!(bk===bikes[G.drv]&&B&&B.wh)?1:0;bk._fd=(bk._fd||0)+(tfd-(bk._fd||0))*Math.min(1,dt*4);const st=o.air||bk._stand?1:0;bk._st=(bk._st||0)+(st-(bk._st||0))*Math.min(1,dt*6);
  bk.hd.rotation.y=-(o.st||0)*.45;bk.up.position.y=bk._upY+bk._st*.055+Math.sin(TIME.value*1.6+(bk.rr||0)*9)*.004+(bk.sus?bk.sus.cf*.12:0);bk.up.rotation.x+=bk._st*.12;
+ if(bk===bikes[G.drv]&&B&&G.state!='menu'&&!bk._wreck){const wp=B.wp||0,sl=B.slip||0;if(Math.abs(wp)>.002||Math.abs(sl)>.002){bk.root.rotation.order='YXZ';bk.root.rotation.y-=sl*.9;bk.root.rotation.x=wp;const pz=wp>0?.76:-.78;_pp.set(0,-pz*Math.sin(wp),pz*Math.cos(wp)-pz).applyAxisAngle(_pY,bk.root.rotation.y);bk.root.position.sub(_pp)}else bk.root.rotation.x=0}
  if(lm&&!bk._wreck){const down=bk._fd>.55;lm.lL.visible=!down;lm.down.visible=down;bk.lean.rotation.z+=bk._fd*.085;for(const k of['aL','aR','lL','lR'])lm[k].rotation.set(0,0,0)}}
 // --- foto režimas ---
 const PH={on:0,yaw:.6,pitch:.18,dist:4.2,blur:0,snap:0,t0:null};
@@ -1565,7 +1567,7 @@ function stepHFog(){const L=G.L||{},w=wxe(),u=post.u;if(!S||S.city){u.hf.value.w
 // --- vairuotojo judesiai ---
 function riderGest(bk,o){const lm=bk.rd&&bk.rd.userData.limbs;if(!lm||bk._wreck)return;const v=bk._sp||0,dt=bk._dt||.016;
  bk.up.position.x=-(o.st||0)*.035;if(o.brake){lm.aL.rotation.x=lm.aR.rotation.x=-.07}
- const gear=v<11?1:v<19?2:v<27?3:v<35?4:5;if(bk._gear!=null&&gear>bk._gear&&(o.gas||0)>.5)bk._shift=.28;bk._gear=gear;if(bk._shift>0){bk._shift-=dt;const k=Math.sin((1-bk._shift/.28)*Math.PI);if(!lm.down.visible)lm.lL.rotation.x=-.22*k;lm.aL.rotation.z=.05*k}
+ const gear=bk===bikes[G.drv]&&B&&B.gear?B.gear:v<11?1:v<19?2:v<27?3:v<35?4:5;if(bk._gear!=null&&gear>bk._gear&&(o.gas||0)>.5)bk._shift=.28;bk._gear=gear;if(bk._shift>0){bk._shift-=dt;const k=Math.sin((1-bk._shift/.28)*Math.PI);if(!lm.down.visible)lm.lL.rotation.x=-.22*k;lm.aL.rotation.z=.05*k}
  if(bk._wave>0){bk._wave-=dt;const t=bk._wave;lm.aL.rotation.set(-1.35+Math.sin(t*16)*.25,.3,-.9)}}
 function stepWave(){if(G.state!='ride'||!opp||MP.race){WV.d=null;return}const d=B.s-opp.s;if(WV.d!=null&&WV.d<0&&d>=0&&Math.abs(B.x-(opp.x??B.x))<6){const P=bikes[G.drv];if(P&&Math.random()<.8)P._wave=1.3}WV.d=d}
 const WV={d:null};
@@ -1728,13 +1730,72 @@ function initGauge(){const el=$('#spd');if(!el||$('#gauge'))return;el.innerHTML=
  const tk=$('#gTk');let h='';for(let i=0;i<=10;i++){const a=(-225+i*27)*Math.PI/180,r1=44,r2=i%2?40:37;h+=`<line x1="${60+Math.cos(a)*r1}" y1="${60+Math.sin(a)*r1}" x2="${60+Math.cos(a)*r2}" y2="${60+Math.sin(a)*r2}"/>`}tk.innerHTML=h}
 function qarc(r,f){const a0=-225*Math.PI/180,a1=a0+f*270*Math.PI/180;const x0=60+Math.cos(a0)*r,y0=60+Math.sin(a0)*r,x1=60+Math.cos(a1)*r,y1=60+Math.sin(a1)*r;return f<=.001?'':`M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${f>2/3?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`}
 const GG={t:0};
-function stepGauge(dt){GG.t-=dt;if(GG.t>0||!$('#gSpd')||!B)return;GG.t=1/30;const v=(B.v||0),kmh=v*3.6,P=bikes[G.drv];const gear=P&&P._gear||1,lo=[0,0,11,19,27,35][gear],hi=[0,11,19,27,35,60][gear];const rpm=clamp(.18+.8*(v-lo)/(hi-lo),.12,1);
+function stepGauge(dt){GG.t-=dt;if(GG.t>0||!$('#gSpd')||!B)return;GG.t=1/30;const v=(B.v||0),kmh=v*3.6,P=bikes[G.drv];const gear=B.gear||(P&&P._gear)||1;const rpm=clamp(B.rpm||.12,.12,1);
  $('#gSpd').setAttribute('d',qarc(48,clamp(kmh/200,0,1)));$('#gRpm').setAttribute('d',qarc(54,rpm));$('#gRpm').classList.toggle('red',rpm>.88);$('#gGear').textContent=v<.5?'N':gear}
 
 // --- žingsniai ---
 function initQ(){initFarSun();upMaterials();initStudio();initGauge()}
 function qStage(){bigTraffic();roadDecals();countryside();if(SUNF)SUNF.shadow.needsUpdate=true}
 function stepQ(dt){stepFarSun();stepStudio(dt);stepGauge(dt)}
+// ---------- v17: fizika ----------
+G.abs=(()=>{try{return localStorage.getItem('dpvabs')!=='0'}catch(e){return true}})();G.manual=(()=>{try{return localStorage.getItem('dpvman')==='1'}catch(e){return false}})();
+const GR6=[.27,.43,.59,.74,.88,1.0];
+function surf(b,gr){const L=G.L||{};const wet=L.wet>.5,ice=GFXU.ice,sand=S.sand||S.coast&&typeof sandAt=='function'&&sandAt(b.s,b.x)>.4;
+ let lean=gr?.8:.98,dec=gr?6.5:13,loose=gr?1:0;if(sand){lean=Math.min(lean,.7);dec=Math.min(dec,5.5);loose=1.2}if(wet&&!gr){lean=.84;dec=8.6;loose=.45}if(ice){lean=Math.min(lean,.64);dec=Math.min(dec,4.8);loose=Math.max(loose,1.3)}
+ for(const r of S.rl||[])if(Math.abs(b.s-r.s)<2.2){lean=Math.min(lean,.42);loose=Math.max(loose,.6)}for(const r of S.rail||[])if(Math.abs(b.s-r)<2.5){lean=Math.min(lean,.45);loose=Math.max(loose,.6)}
+ if(wet&&!gr&&(Math.abs(b.x)<.25||Math.abs(Math.abs(b.x)-3.45)<.2))lean=Math.min(lean,.66);if(b.flat){lean*=.82;loose+=.3}return{lean,dec,loose,wet}}
+// --- prieš greitėjimą: pavaros, oro srautas, wheelie/stoppie ---
+function physPre(b,i,dt,H,gr,vmax){const me=b===B,o={a:1,vm:1,eb:1};const v=b.v,gas=b.gas;
+ // pavaros
+ if(G.manual&&me){b.gear=clamp(b.gear||1,1,6);if(G.shiftReq){b.gear=clamp(b.gear+G.shiftReq,1,6);G.shiftReq=0;sfx('kerb')}const top=GR6[b.gear-1]*vmax,rpm=v/top;b.rpm=rpm;
+  o.a=rpm<.22?.5+rpm*1.6:rpm<.85?.95+(rpm-.22)*.3:rpm<1?1.14-(rpm-.85)*3:0;if(rpm>=1)b.v=Math.min(b.v,top*1.01);o.eb=lerp(2.3,.75,(b.gear-1)/5)}
+ else{let g=1;while(g<6&&v>GR6[g-1]*vmax*.9)g++;b.gear=g;b.rpm=clamp(v/(GR6[g-1]*vmax),.12,1)}
+ if(b.flat)o.vm*=.88;
+ // oro srautas už mašinų ir oro banga
+ if(me&&world.cars){for(const c of world.cars){if(!c.g.visible)continue;const d=c.s-b.s,cx=(c.lx??(c.dir>0?1.95:-1.95)),big=c.kind=='truck'||c.kind=='bus';
+   if(c.dir>0&&d>3&&d<(big?24:16)&&Math.abs(cx-b.x)<1.7){const f=1-d/(big?24:16);o.vm+=.08*f*(big?1.6:1);o.a+=.25*f}
+   if(Math.abs(d)<(big?7:3.5)&&Math.abs(cx-b.x)<3.2&&Math.abs(cx-b.x)>1.1){const rel=Math.abs(v-c.dir*(c.v||10)),k=(big?1.7:.7)*sm(10,40,rel);b.x+=Math.sign(b.x-cx)*k*dt;b.wob+=k*.18*dt}}}
+ // wheelie / stoppie
+ if(b.wp==null){b.wp=0;b.wpv=0}const ig=(i.gas||0)>.5;if(ig&&!b._ig){const tn=b.t;if(b._tp!=null&&tn-b._tp<.42&&tn-(b._tr||0)<.28&&v>3&&v<24&&!b.bus&&!b.wh){b.wh=1;b.wt=0;b.wpv+=1.1}b._tp=tn}if(!ig&&b._ig)b._tr=b.t;b._ig=ig;
+ let pt=0;if(b.wh){const f=1-sm(13,28,v);pt=clamp((gas*f-.38)*2.15,0,1.4)-(i.rb?.9:0);if(pt<.03&&b.wp<.04&&b.wt>.45){if(me&&b.wt>1.6)toast('Wheelie! '+b.wt.toFixed(1).replace('.',',')+' s','ok');b.wh=0;b.wt=0}else b.wt=(b.wt||0)+dt}
+ else if(i.brake&&!i.rb&&!gr&&v>6&&v<23&&!b.bus){pt=-.34*sm(6,10,v)*(1-sm(18,23,v))*(1+(b.n4||0))}
+ b.wpv+=((pt-b.wp)*9-b.wpv*3.4)*dt+(Math.random()-.5)*(b.n4||0)*dt*3;b.wp+=b.wpv*dt;if(!b.wh&&b.wp>0&&pt>=0)b.wp=Math.max(0,b.wp-dt*2);
+ if(b.wp>1.17&&b.inv<=0){b._pc='loop'}if(b.wp<-.62&&b.inv<=0){b._pc='high'}
+ return o}
+// --- stabdžiai ir ABS ---
+function physBrake(b,i,dt,gr,sf){const v=b.v;if(i.brake){const d=sf.dec*(G.abs?1:1.06);b.v-=d*dt;
+  if(!G.abs&&v>7){const lockRisk=(sf.loose>0?1.4:0)+(Math.abs(b.lean)>.42?1:0)+(sf.wet?.8:0);b.lk=(b.lk||0)+lockRisk*dt*(i.brake?1:0);if(b.lk>.45){b.wob+=dt*2.4;if(Math.abs(b.lean)>.22&&b.inv<=0)b._pc='front'}}else b.lk=Math.max(0,(b.lk||0)-dt*2)}
+ else b.lk=Math.max(0,(b.lk||0)-dt*2);
+ if(i.rb){b.v-=(sf.loose?3.6:4.6)*dt;if(v>5&&(sf.loose||!G.abs&&v>14))b.slv=(b.slv||0)+(Math.sign(b.lean||b.psi||1))*(sf.loose?2.4:1.2)*dt*sm(5,15,v)}}
+// --- po posūkio: galo slydimas, sukibimas, pakaba, vėjas, žala ---
+function physMid(b,i,dt,H,gr,sf){const me=b===B,v=b.v,gas=b.gas;
+ // galinio rato slydimas
+ if(b.slip==null){b.slip=0;b.slv=0}const ls=sf.loose;
+ if(ls>0&&v>4){b.slv+=Math.sign(b.lean)*gas*Math.max(0,Math.abs(b.lean)-.18)*3.8*ls*dt*sm(4,12,v);const cs=Math.max(0,-(i.steer||0)*Math.sign(b.slip));b.slv-=Math.sign(b.slip)*cs*3*dt}
+ const pre=b.slip;b.slv+=(-b.slip*(ls>0?5.5:9)-b.slv*3.2)*dt;b.slip+=b.slv*dt;b.psi+=b.slip*.55*dt*sm(3,12,v);
+ if(Math.abs(b.slip)>.64&&b.inv<=0)b._pc='low';if(!gr&&ls<.5&&Math.abs(pre)>.32&&Math.abs(b.slip)<Math.abs(pre)-dt*2.6&&b.inv<=0)b._pc='high';
+ // sukibimas: per didelis posvyris nuslysta
+ const dem=Math.abs(b.vl||0);if(dem>sf.lean&&v>6)b.lsm=(b.lsm||0)+(dem-sf.lean)*4.5*dt;else b.lsm=Math.max(0,(b.lsm||0)-dt*1.6);if(b.lsm>.32&&b.inv<=0)b._pc='low';
+ if(sf.wet&&me&&PUD&&v>21){for(const p of PUD.L)if(Math.abs(p.s-b.s)<p.rz&&Math.abs(p.x-b.x)<p.rx){b.wob+=dt*1.6;b.psi+=(Math.random()-.5)*.6*dt;if(!b.aq){b.aq=1;toast('Akvaplaningas!','bad')}}}if(b.aq&&Math.random()<dt)b.aq=0;
+ // pakaba valdyme: žvyro bangos mušinėja, stovint ant pedalų mažiau
+ const j=H.j||1,stand=gr&&v>8;if(me){const P=bikes[G.drv];if(P)P._stand=stand}
+ if(gr){const n=Math.sin(b.s*1.7)*.6+Math.sin(b.s*4.3+1)*.4;b.psi+=n*.09*Math.max(.2,1.45-Math.min(1.4,j))*(stand?.55:1)*sm(8,32,v)*dt;b.wob+=Math.max(0,1.2-j)*.12*sm(14,34,v)*dt}
+ // vėjas atvirose vietose
+ if(!S.forest&&!S.city){const t=b.t,w=GFXU.wind.value*(.55*Math.sin(t*.37+b.s*.008)*Math.sin(t*.13+1.7)+.25*Math.sin(t*1.9));b.x+=w*.32*dt*sm(5,25,v);b.psi+=w*.006*dt}
+ // žala: sulenktas vairas traukia, pradurta padanga
+ if(me){const bt=bikes[G.drv]&&bikes[G.drv]._bent;if(bt&&!b.bentFix)b.psi+=(bt.bar*.45+bt.fx*.35)*.35*dt*sm(4,18,v)}if(b.flat){b.psi+=Math.sin(b.t*5.3)*.05*dt*sm(5,20,v);b.wob+=dt*.25}}
+function physEnd(b){if(b._pc&&b.inv<=0){b.ct=b._pc;b._pc=null;b.wh=0;b.wp=0;b.wpv=0;b.slip=0;b.slv=0;b.lsm=0;b.lk=0;return 2}b._pc=null;return 0}
+// --- skrydis: pasvirimas ore ir nusileidimas ---
+function airPitch(b,i,dt){if(b.ap==null)b.ap=.12;b.apv=(b.apv||0)+((i.gas>.5?1.15:0)-(i.brake?1.35:0)-.38)*dt*1.6-(b.apv||0)*1.2*dt;b.ap+=b.apv*dt;b.wp=b.ap}
+function airLand(b,g){const sl=Math.atan(-(g.g||0)),rel=(b.ap||0)-sl;b.ap=null;b.apv=0;b.wp=0;b.wpv=0;if(b.inv>0)return 0;if(rel<-.48){b.ct='high';return 1}if(rel>.78){b.ct='low';return 1}if(Math.abs(rel)<.2&&b===B&&b.a0!=null&&b.s-b.a0>16)toast('Tobulas nusileidimas!','ok');return 0}
+// --- šoninis kontaktas su mašina (nebūtinai kritimas) ---
+function sideSwipe(c,x){const rel=Math.abs(B.v-c.dir*c.v),off=Math.abs(B.x-x),aw=c.kind=='truck'||c.kind=='bus'?1.65:c.kind=='bike'?.75:1.15;if(B.bus||rel>16||off<aw*.58)return false;const side=Math.sign(B.x-x)||1;B.x+=side*.45;B.psi+=side*.09;B.v*=.9;B.wob=Math.min(1.3,(B.wob||0)+.4);B.inv=.6;c.hit=c.hit||{t:0,v:c.dir*c.v,x:0,vx:-side*.8,yaw:0,w:-side*.3,roll:0,rt:0};sfx('clank');wear(G.drv,.08,0);toast('Brūkšt!','ok');const P=bikes[G.drv];if(P){const p=P.root.position;sparks(p.x,p.y+.5,p.z,10,0,0,3)}return true}
+// --- pradurta padanga ---
+function maybeFlat(pow){if(B.bus||B.flat)return;if(pow>18&&Math.random()<.22){B.flat=1;setTimeout(()=>{if(G.state=='ride')toast('Pradurta padanga!','bad')},3400)}}
+// --- valdymas: galinis stabdis ir pavaros ---
+function physUI(){const show=()=>{$('#bUp').hidden=$('#bDn').hidden=!G.manual;$('#pAbs').textContent='ABS: '+(G.abs?'įjungtas':'išjungtas');$('#pMan').textContent='Pavaros: '+(G.manual?'rankinės':'automatinės')};show();
+ $('#pAbs').onclick=()=>{G.abs=!G.abs;try{localStorage.setItem('dpvabs',G.abs?'1':'0')}catch(e){}show()};$('#pMan').onclick=()=>{G.manual=!G.manual;try{localStorage.setItem('dpvman',G.manual?'1':'0')}catch(e){}show()};
+ addEventListener('keydown',e=>{if(G.state!='ride')return;if(e.code=='KeyE')G.shiftReq=1;if(e.code=='KeyQ')G.shiftReq=-1})}
 // ---------- eiga ----------
 const show=id=>{for(const s of['load','menu','drink','hud','result','board','pinbox','lobby','namebox','pausebox','lookbox'])$('#'+s).hidden=s!==id&&!(s=='hud'&&id=='pausebox')};
 const plural=n=>n==1?'1 alus':n+' alaus';
@@ -1763,7 +1824,7 @@ async function swapStage(){if(swapping)return;clearFx();swapping=true;const want
 function renderMenu(){const tm=team();applyLookout();{const c=dayCfg();$('#bDay').textContent='Dienos iššūkis: '+dayLabel(c);$('#bDay').setAttribute('aria-pressed',!!dOn())}$('#bLook').hidden=tm;if(tm&&!TK.includes(G.drv))G.drv='lukas';for(const b of document.querySelectorAll('[data-d]'))b.hidden=tm&&!TK.includes(b.dataset.d);$('#bName').hidden=tm;$('#bWx').textContent='Oras: '+(G.wxPick=='atsit'?'atsitiktinis':WX[G.wxPick].n.toLowerCase());$('#bMp').hidden=$('#chOpen').hidden=!ONLINE?false:!tm;if(!ONLINE)$('#bMp').hidden=true;$('#bTeam').hidden=!ONLINE;$('#bTeam').textContent=tm?'Išeiti iš ekipos':'Ekipa';$('#who').classList.toggle('pub',!tm);for(const b of document.querySelectorAll('[data-d]'))b.firstElementChild.textContent=tm?RIDERS[b.dataset.d].n.toUpperCase():VEH[b.dataset.d].toUpperCase();applyName();for(const b of document.querySelectorAll('[data-d]'))b.setAttribute('aria-pressed',b.dataset.d==G.drv);for(const b of document.querySelectorAll('[data-s]')){b.setAttribute('aria-pressed',b.dataset.s==G.stage);let w='';for(let n=6;n>=1;n--){const a=rec(b.dataset.s,n,G.drv);if(a){w=plural(n)+', '+fmt(a.t);break}}b.querySelector('i').textContent=w}
  $('#nval').textContent=plural(G.n);$('#nsub').textContent=['','Beveik blaivas','Pirmas žagsulys','Kelias pradeda suktis','Dvi linijos vietoj vienos','Motociklas turi savo nuomonę','Legenda'][G.n];$('#nminus').disabled=G.n<=1;$('#nplus').disabled=G.n>=6}
 function toDrink(){audio();if(dOn()||G.wxPick=='atsit'||G.L&&G.wx!==G.wxPick){const o=G.wx;rollWx();if(G.wx!==o)applyLook()}G.state='drink';dk={lv:0,hold:false,tg:0};B=newB();mug.visible=true;setMug(0);camS.init=false;resetCars();$('#dTitle').textContent=who()+', '+(G.n==1?'pirmas Jurgenborg':G.n+'-as Jurgenborg');$('#dTarget').textContent='Tikslas: '+fmt(target(G.n));show('drink');streamWorld(10);sfx('clink')}
-function toCount(){G.state='count';G.cd=3.4;G.cdN=4;mug.visible=false;B=newB();B.bus=G.drv=='edgaras';B.k=G.drv;inp.reset();ghostRec=[[10,1.75]];resetCars();resetLife();unbendAll();clearSplats();opp=setupOpp();syncShade();crashFx=null;G.drunk=0;sfx('burp');show('hud');$('#hName').textContent=opp.none?'':opp.name||RIDERS[oppId()].n;$('#hBeer').textContent=plural(G.n);$('#hTarget').textContent=fmt(target(G.n));tipT=7;$('#tip').hidden=false;$('#tip').textContent=isTouch?'Kairys nykštys vairuoja, dešinys gazuoja, žemyn – stabdo. Ant pakelės atleisk gazą, kitaip krisi.':'Rodyklės arba WASD: gazas, stabdis, vairas.'}
+function toCount(){G.state='count';G.cd=3.4;G.cdN=4;mug.visible=false;B=newB();B.bus=G.drv=='edgaras';B.k=G.drv;inp.reset();ghostRec=[[10,1.75]];resetCars();resetLife();unbendAll();clearSplats();opp=setupOpp();syncShade();crashFx=null;G.drunk=0;sfx('burp');show('hud');$('#hName').textContent=opp.none?'':opp.name||RIDERS[oppId()].n;$('#hBeer').textContent=plural(G.n);$('#hTarget').textContent=fmt(target(G.n));tipT=7;$('#tip').hidden=false;$('#tip').textContent=isTouch?'Kairys nykštys vairuoja, dešinys gazuoja, žemyn – stabdo. Dukart bakstelk GAZAS – wheelie, GAL. – galinis stabdis (slydimui ant žvyro).':'Rodyklės/WASD – gazas, stabdis, vairas. Dukart W – wheelie, Shift – galinis stabdis, Q/E – pavaros.'}
 // žmogaus rezultatas – tik permatomas šešėlis, su juo nesusiduriama
 let shadeM=null,shade0=null;function shadeBike(bk,on){if(!shadeM){shadeM=new T.MeshLambertMaterial({color:'#b8cdea',emissive:'#5a7391',transparent:true,opacity:.5,depthWrite:true});shade0=new T.MeshBasicMaterial({visible:false})}if(on)shadeM.opacity=bk.bus?.26:.38;bk.root.traverse(o=>{if(!o.isMesh)return;const u=o.userData;if(on){if(u.m0)return;u.m0=o.material;u.c0=o.castShadow;o.material=o.material.transparent?shade0:shadeM;o.castShadow=false}else if(u.m0){o.material=u.m0;o.castShadow=u.c0;delete u.m0}})}
 function syncShade(){for(const k in bikes)shadeBike(bikes[k],!!(opp&&opp.sh&&!MP.race&&k===oppId()))}
@@ -1772,7 +1833,7 @@ function setupOpp(){const h=G.gh;if(h&&h.st==G.stage&&h.n==G.n)return{id:oppId()
 function resetCars(){clearFx();for(const k in bikes)uncrumple(bikes[k].root);for(const r of world.rails||[])r.t=-1;for(const c of world.cars){c.s=c.s0;c.hit=null;c.nm=0;uncrumple(c.g)}}
 function oppPos(t){if(opp.ghost){const i=Math.floor(t),g=opp.g;if(i>=g.length-1){const l=g[g.length-1];return[l[0]+(t-g.length+1)*25,l[1]]}const f=t-i;return[lerp(g[i][0],g[i+1][0],f),lerp(g[i][1],g[i+1][1],f)]}
  const s=sAtT(t*S.topt/opp.t+.0);const q=at(s);return[s,1.5+clamp(q.k*95,-2,1.4)+Math.sin(t*.8)*.25*G.n]}
-function crash(dir,pow){if(B.crash>0||B.inv>0)return;B.crash=3.1;B.crashes++;B.air=0;B.h=0;G.slow=.55;wear(G.drv,.35,.22+(B.off?.2:0));if(B.bus)dropPoles();sfx('crash');if(navigator.vibrate)try{navigator.vibrate(220)}catch(e){}const v=B.v;burst(v);{const q=at(B.s),h=q.h+B.psi,p2=pow||v;setTimeout(()=>0,0);startWreck(bikes[G.drv],Math.sin(h)*v-Math.cos(q.h)*(dir||1)*-1.5,1.8+Math.min(3.2,p2*.11),-Math.cos(h)*v-Math.sin(q.h)*(dir||1)*-1.5,p2)}crashFx={v,psi:B.psi,dir:dir||Math.sign(B.x)||1,t:0,y:0,vy:3.2};$('#tip').hidden=true;toast(B.bus?['Troleibusas guli.','Nuėjo ūsai.'][Math.random()*2|0]:['Oi.','Gulim.','Asfaltas laimėjo.','Kur vairas?','Stulpelis kaltas.'][Math.random()*5|0],'bad')}
+function crash(dir,pow){if(B.crash>0||B.inv>0)return;B.crash=3.1;B.crashes++;B.air=0;B.h=0;G.slow=.55;wear(G.drv,.35,.22+(B.off?.2:0));if(B.bus)dropPoles();sfx('crash');if(navigator.vibrate)try{navigator.vibrate(220)}catch(e){}const v=B.v;burst(v);{const q=at(B.s),h=q.h+B.psi,p2=pow||v;setTimeout(()=>0,0);const ct=B.ct;WRK.ct=ct;maybeFlat(p2);startWreck(bikes[G.drv],Math.sin(h)*v-Math.cos(q.h)*(dir||1)*-1.5,(1.8+Math.min(3.2,p2*.11))*(ct=='high'?1.9:ct=='low'?.3:ct=='loop'?1.2:1),-Math.cos(h)*v-Math.sin(q.h)*(dir||1)*-1.5,p2)}crashFx={v,psi:B.psi,dir:dir||Math.sign(B.x)||1,t:0,y:0,vy:3.2};$('#tip').hidden=true;toast(B.ct=='high'?'Išsviedė per vairą!':B.ct=='low'?'Nuslydo!':B.ct=='loop'?'Apsivertei!':B.ct=='front'?'Užblokavai priekį!':B.bus?['Troleibusas guli.','Nuėjo ūsai.'][Math.random()*2|0]:['Oi.','Gulim.','Asfaltas laimėjo.','Kur vairas?','Stulpelis kaltas.'][Math.random()*5|0],'bad');B.ct=null}
 function pause(){if(G.state!='ride'&&G.state!='count')return;G.prev=G.state;G.state='pause';inp.reset();show('pausebox')}
 function finish(){for(const w of[...wrecks])endWreck(w.bk);if(opp)opp.crash=0;G.state='result';const t=B.t,tg=target(G.n),win=t<=tg,o=oppId(),prev=rec(G.stage,G.n,G.drv);ghostRec.push([S.finish,B.x]);putRec(G.stage,G.n,G.drv,{t:Math.round(t*1000)/1000,c:Math.min(99,B.crashes),g:ghostRec.map(a=>[Math.round(a[0]*10)/10,Math.round(a[1]*10)/10])});G.lastWin=win;sfx(win?'win':'lose');inp.reset();
  const oT=rec(G.stage,G.n,o);$('#rHead').textContent=win?(G.n>=6?'Legenda!':'Pravažiavai!'):'Per lėtai';$('#rTime').textContent=fmt(t);$('#rDelta').textContent=(win?'−':'+')+Math.abs(t-tg).toFixed(1).replace('.',',')+' s iki tikslo '+fmt(tg)+(B.crashes?' · kritimai: '+B.crashes:'')+(prev&&t<prev.t?' · naujas rekordas':'');$('#rDelta').className=win?'ok':'no';
@@ -1902,7 +1963,7 @@ async function boot(){
  const prog=p=>{$('#lbar').style.width=Math.round(p*100)+'%'};
  try{if(!window.THREE||!window.TEX)throw 0;await new Promise(r=>setTimeout(r,30));try{await Promise.race([document.fonts.load('800 40px "Barlow Condensed"','ĖŠŽAa'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
  await initGfx(p=>prog(p*.5));initDebris();initFx();await loadStage(G.stage,p=>prog(.45+p*.55));bindInput()}catch(e){console.error(e);$('#lmsg').textContent='Nepavyko paleisti 3D. Atnaujink naršyklę arba pabandyk per Chrome / Safari.';return}
- $('#bLook').onclick=openLook;$('#bDay').onclick=()=>{audio();startDaily()};$('#bWx').onclick=()=>{const L=[...WXK,'atsit'];G.wxPick=L[(L.indexOf(G.wxPick)+1)%L.length];try{localStorage.setItem('dpvwx',G.wxPick)}catch(e){}rollWx();applyLook();renderMenu()};document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{G.drv=b.dataset.d;G.opp=null;applyName();camS.init=false;renderMenu()});
+ physUI();$('#bLook').onclick=openLook;$('#bDay').onclick=()=>{audio();startDaily()};$('#bWx').onclick=()=>{const L=[...WXK,'atsit'];G.wxPick=L[(L.indexOf(G.wxPick)+1)%L.length];try{localStorage.setItem('dpvwx',G.wxPick)}catch(e){}rollWx();applyLook();renderMenu()};document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{G.drv=b.dataset.d;G.opp=null;applyName();camS.init=false;renderMenu()});
  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{G.stage=b.dataset.s;renderMenu();swapStage()});
  $('#nminus').onclick=()=>{G.n=Math.max(1,G.n-1);renderMenu()};$('#nplus').onclick=()=>{G.n=Math.min(6,G.n+1);renderMenu()};
  $('#go').onclick=()=>{if(swapping||world.id!=G.stage)return;if(!team()&&!NAME){askName(toDrink);return}toDrink()};

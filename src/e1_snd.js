@@ -1,0 +1,46 @@
+// ---------- variklių garsas: kiekvieno cilindro uždegimas, išmetimo vamzdžio rezonansas, duslintuvas ----------
+// f – uždegimo kampai per 720°, idle/max – sūkiai, tau – išmetimo smūgis (ms), L – vamzdžio ilgis (m), fb – atspindys, form – rezonansai [Hz, stipris, Q]
+const ENG={
+ lukas:{f:[0,270],g:[1,.94],idle:1350,max:8800,tau:1.5,L:.95,fb:.5,lp:.5,form:[[135,1.3,2.2],[430,1.2,2],[1150,.8,1.6],[2600,.35,1.4]],nz:.3,vr:.07,dr:1.5,tick:.05,br:1,pop:.25,vol:.95},
+ street:{f:[0,240,480],g:[1,.93,.97],idle:1500,max:12500,tau:.95,L:.7,fb:.46,lp:.62,form:[[210,1,2.2],[640,1.3,2.4],[1650,1.1,2],[3300,.5,1.8]],nz:.22,vr:.04,dr:1.4,tick:.06,whine:.07,br:1.25,pop:.5,vol:.9},
+ britva:{f:[0,180,360,540],g:[1,.95,.97,.92],idle:1500,max:14200,tau:.75,L:.58,fb:.42,lp:.7,form:[[240,.8,2],[820,1.2,2.4],[2100,1.3,2.2],[4200,.7,1.8]],nz:.2,vr:.03,dr:1.5,tick:.07,whine:.05,br:1.5,pop:.6,vol:.88},
+ enduro:{f:[0],g:[1],idle:1750,max:9800,tau:1.7,L:.62,fb:.4,lp:.66,form:[[170,1.1,1.8],[520,1.4,2],[1400,1.3,1.8],[3000,.8,1.6]],nz:.5,vr:.09,dr:2.1,tick:.13,br:1.35,pop:.45,vol:.95},
+ coper:{f:[0,315],g:[1,.9],idle:900,max:5600,tau:2.6,L:1.15,fb:.56,lp:.55,form:[[88,.8,1.6],[280,1.6,1.8],[760,1.9,1.6],[1800,1.1,1.4]],nz:.42,vr:.12,dr:2.2,tick:.07,br:.95,pop:.55,vol:1.05},
+ eimantas:{f:[0],g:[1],idle:1700,max:8600,tau:1.1,L:.5,fb:.34,lp:.42,form:[[190,1.1,2],[480,1,2],[980,.5,1.8]],nz:.16,vr:.05,dr:1.1,tick:.08,whine:.1,br:.6,pop:0,cvt:1,vol:.75}};
+const bqPeak=(f,q,sr)=>{const w=TAU*f/sr,a=Math.sin(w)/(2*q),n=1+a;return[a/n,-a/n,-2*Math.cos(w)/n,(1-a)/n]};
+function engBuf(E,rpm,sr){const cyc=120/rpm,nC=Math.max(2,Math.ceil(.85/cyc)),N=Math.round(nC*cyc*sr),ex=new Float32Array(N),R=rng(rpm|0),tau=E.tau/1000*Math.pow(3000/rpm,.3);
+ for(let c=0;c<nC;c++)E.f.forEach((a,k)=>{const t=(c+a/720+(R()-.5)*.004)*cyc,amp=E.g[k]*(1+(R()-.5)*2*E.vr),i0=Math.round(t*sr),M=Math.min(N,tau*9*sr|0);for(let j=0;j<M;j++){const q=j/sr;ex[(i0+j+N)%N]+=amp*((1-Math.exp(-q/.00022))*Math.exp(-q/tau)+E.nz*(R()*2-1)*Math.exp(-q/(tau*1.9)))}});
+ // vožtuvai, grandinė
+ for(let i=0;i<nC*E.f.length*2;i++){const i0=(i/(nC*E.f.length*2)*N+R()*20)|0,h=E.tick*(.6+R()*.8);for(let j=0;j<sr*.0025;j++)ex[(i0+j)%N]+=h*(R()*2-1)*Math.exp(-j/(sr*.0006))}
+ let m=0;for(const v of ex)m+=v;m/=N;for(let i=0;i<N;i++)ex[i]-=m;
+ const D=Math.max(2,Math.round(2*E.L/343*sr)),dl=new Float32Array(D),out=new Float32Array(N),F=E.form.map(([f,g,q])=>({c:bqPeak(f,q,sr),g,x1:0,x2:0,y1:0,y2:0}));let p=0,lp=0,hp=0,hx=0,dk=0;
+ for(let pass=0;pass<3;pass++)for(let i=0;i<N;i++){lp+=(dl[p]-lp)*E.lp;const x=ex[i]-E.fb*lp;dl[p]=x;p=(p+1)%D;dk+=(x-dk)*.35;let y=dk*.35;for(const f of F){const c=f.c,o=c[0]*x+c[1]*f.x2-c[2]*f.y1-c[3]*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=o;y+=o*f.g*1.6}hp=.992*(hp+y-hx);hx=y;if(pass==2)out[i]=hp}
+ let r=0;for(const v of out)r+=v*v;r=Math.sqrt(r/N)||1;for(let i=0;i<N;i++)out[i]=Math.tanh(out[i]/r*.42*E.dr)/Math.sqrt(E.dr);r=0;for(const v of out)r+=v*v;r=Math.sqrt(r/N)||1;for(let i=0;i<N;i++)out[i]*=.2/r;return out}
+function busBuf(sr){const N=sr,o=new Float32Array(N);for(const[h,a]of[[1,.3],[2,.25],[4,.2],[7,.4],[8,.18],[14,.2],[21,.08]])for(let i=0;i<N;i++)o[i]+=a*Math.sin(TAU*100*h*i/sr+h)*(1+.15*Math.sin(TAU*8*i/sr));let r=0;for(const v of o)r+=v*v;r=Math.sqrt(r/N);for(let i=0;i<N;i++)o[i]*=.16/r;return o}
+// ---------- garso įjungimas ----------
+let A=null,muteEl=null;
+// „iPhone“ tylos jungiklis neturi nutildyti žaidimo
+function session(){try{if(navigator.audioSession){const t=typeof V!=='undefined'&&V.stream?'play-and-record':'playback';if(navigator.audioSession.type!==t)navigator.audioSession.type=t}}catch(e){}
+ if(isTouch&&!navigator.audioSession){try{if(!muteEl){const n=4000,u=new Uint8Array(44+n),w=new DataView(u.buffer),s=(o,t)=>{for(let i=0;i<t.length;i++)u[o+i]=t.charCodeAt(i)};s(0,'RIFF');w.setUint32(4,36+n,true);s(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);s(36,'data');w.setUint32(40,n,true);u.fill(128,44);muteEl=new Audio(URL.createObjectURL(new Blob([u],{type:'audio/wav'})));muteEl.loop=true;muteEl.setAttribute('playsinline','');muteEl.volume=.01}if(muteEl.paused&&!document.hidden)muteEl.play().catch(()=>{})}catch(e){}}}
+function audio(){session();if(A){if(A.c.state!='running')A.c.resume().catch(()=>{});return}try{const c=new(window.AudioContext||webkitAudioContext)();const out=c.createGain(),cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;cp.attack.value=.004;cp.release.value=.16;out.connect(cp).connect(c.destination);const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const lp=c.createBiquadFilter();lp.type='lowpass';lp.Q.value=.6;const eg=c.createGain();eg.gain.value=0;const cut=c.createGain();lp.connect(eg).connect(cut).connect(out);
+ const noise=()=>{const n=c.createBufferSource();n.buffer=nb;n.loop=true;n.start();return n};const wf=c.createBiquadFilter();wf.type='bandpass';wf.Q.value=.5;const wg=c.createGain();wg.gain.value=0;noise().connect(wf).connect(wg).connect(out);const gf=c.createBiquadFilter();gf.type='lowpass';gf.frequency.value=420;const gg=c.createGain();gg.gain.value=0;noise().connect(gf).connect(gg).connect(out);
+ // dirželio, pavarų zvimbimas
+ const wo=c.createOscillator(),wq=c.createGain();wo.type='triangle';wq.gain.value=0;wo.connect(wq).connect(out);wo.start();
+ if(c.state!='running')c.resume().catch(()=>{});A={c,out,lp,eg,cut,wf,wg,gf,gg,nb,wo,wq,src:[],bufs:{},gear:0,rp:0};vol()}catch(e){A=null}}
+function sfxPop(v){const c=A.c,t=c.currentTime,n=c.createBufferSource(),b=c.createBiquadFilter(),q=c.createGain();n.buffer=A.nb;b.type='bandpass';b.frequency.value=180+Math.random()*700;b.Q.value=.8;q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.001,t+.05+Math.random()*.06);n.connect(b).connect(q).connect(A.out);n.start(t,Math.random());n.stop(t+.14)}
+function engLoad(k){for(const s of A.src){try{s.n.stop()}catch(e){}s.n.disconnect();s.g.disconnect()}A.src=[];A.kd=k;const c=A.c,E=ENG[k];let L=A.bufs[k];
+ if(!L){L=A.bufs[k]=[];const add=(data,rpm)=>{const b=c.createBuffer(1,data.length,c.sampleRate);b.copyToChannel(data,0);L.push({b,rpm})};if(E){const lo=E.idle*1.05,hi=E.max*.82,n=4;for(let i=0;i<n;i++){const r=lo*Math.pow(hi/lo,i/(n-1));add(engBuf(E,r,c.sampleRate),r)}}else add(busBuf(c.sampleRate),1)}
+ for(const l of L){const n=c.createBufferSource(),g=c.createGain();n.buffer=l.b;n.loop=true;g.gain.value=0;n.connect(g).connect(A.lp);n.start(0,Math.random()*l.b.duration);A.src.push({n,g,rpm:l.rpm})}}
+function engineSound(b,on){if(!A)return;if(A.c.state=='interrupted')A.c.resume().catch(()=>{});if(on&&A.kd!==G.drv)engLoad(G.drv);if(!A.src.length)return;const t=A.c.currentTime,E=ENG[A.kd],cnt=G.state=='count',gas=on?(cnt?(A.cg=lerp(A.cg||0,readInput().gas,.25)):b.gas||0):0,air=b.air?1:0;
+ if(!E){A.src[0].n.playbackRate.setTargetAtTime(.35+b.v*.085,t,.08);A.src[0].g.gain.value=1;A.lp.frequency.setTargetAtTime(2600+b.v*60,t,.1);A.eg.gain.setTargetAtTime(on?.16+.34*gas+Math.min(.3,b.v*.012):0,t,.1);A.wo.frequency.setTargetAtTime(b.v<.5?220:520+Math.floor(b.v/7)*130+b.v*9,t,.04);A.wq.gain.setTargetAtTime(on?.012+.02*gas:0,t,.06)}
+ else{let fr;if(cnt)fr=.12+gas*.6;else if(E.cvt)fr=clamp(.22+gas*.5+b.v/130,.18,1);else{const g=gearOf(b.v);if(on&&g!==A.gear){const up=g>A.gear;A.gear=g;if(up&&!cnt){A.cut.gain.cancelScheduledValues(t);A.cut.gain.setValueAtTime(.12,t);A.cut.gain.linearRampToValueAtTime(1,t+.11);if(E.pop&&gas>.6&&Math.random()<E.pop)setTimeout(()=>A&&sfxPop(.35),50)}}fr=Math.max(b.v/TOP[g],b.v<6?.16+gas*.3*(1-b.v/9):0);if(air)fr=Math.min(1,fr+gas*.12)}
+  const rpm=clamp(fr*E.max,E.idle,E.max),lr=Math.log(rpm),S2=A.src;A.rp=rpm;
+  for(let i=0;i<S2.length;i++){const s=S2[i],x=Math.log(s.rpm),p=i?Math.log(S2[i-1].rpm):-9,q=i<S2.length-1?Math.log(S2[i+1].rpm):99;let w=lr<x?(i?clamp((lr-p)/(x-p),0,1):1):(i<S2.length-1?clamp((q-lr)/(q-x),0,1):1);s.n.playbackRate.setTargetAtTime(clamp(rpm/s.rpm,.4,2.5),t,.035);s.g.gain.setTargetAtTime(Math.sqrt(w),t,.04)}
+  const rf=(rpm-E.idle)/(E.max-E.idle);A.lp.frequency.setTargetAtTime((650+rf*1500+gas*(2200+rf*4200))*E.br,t,.05);A.eg.gain.setTargetAtTime(on?E.vol*(.34+.42*gas+.22*rf):0,t,.06);
+  if(E.whine){A.wo.frequency.setTargetAtTime(E.cvt?380+b.v*38:500+rpm*.19,t,.04);A.wq.gain.setTargetAtTime(on?E.whine*.22*(.2+rf)*(.4+gas*.6):0,t,.06)}else A.wq.gain.setTargetAtTime(0,t,.05);
+  // šaudymas į duslintuvą atleidus gazą
+  if(on&&E.pop&&gas<.12&&rf>.3&&Math.random()<E.pop*.05)sfxPop(.12+Math.random()*.3*E.pop)}
+ A.wf.frequency.setTargetAtTime(350+b.v*22,t,.1);A.wg.gain.setTargetAtTime(on?Math.min(.2,(b.v/50)**2*.2):0,t,.1);const gr=b.gr&&!air;A.gf.frequency.setTargetAtTime(b.off?360:700,t,.1);A.gg.gain.setTargetAtTime(on&&!air&&(b.off||gr)?Math.min(b.off?.5:.24,b.v*(b.off?.03:.011)):0,t,.05)}
+for(const ev of['pointerup','touchend','click','keydown'])document.addEventListener(ev,()=>{if(!A||A.c.state!='running'||muteEl&&muteEl.paused)audio()},{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(muteEl)muteEl.pause()}else if(A){session();A.c.resume().catch(()=>{})}});

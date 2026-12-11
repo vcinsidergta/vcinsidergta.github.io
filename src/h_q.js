@@ -11,10 +11,10 @@ function mergeGroups(gs){const out=new T.BufferGeometry(),P=[],N=[],U=[],C=[];le
 function farTree(k,d){const R=rng(k.length*97+13),tb=new Bld(),cb=new Bld();
  const lump=(cx,cy,cz,rx,ry,rz,n,tint)=>{n=Math.min(n,2);const core=new T.IcosahedronGeometry(1,0);core.scale(rx*.6,ry*.6,rz*.6);core.translate(cx,cy,cz);const cu=core.attributes.uv;for(let v=0;v<cu.count;v++)cu.setXY(v,.5,.5);cb.add(core,new T.Color(tint).multiplyScalar(.72));
   for(let i=0;i<n;i++){const g=new T.IcosahedronGeometry(1,1),p=g.attributes.position;for(let v=0;v<p.count;v++){const x=p.getX(v),y=p.getY(v),z=p.getZ(v),f=1+(vn(x*3+i*7,z*3+y*2)-.5)*.35;p.setXYZ(v,x*f,y*f,z*f)}g.computeVertexNormals();g.scale(rx*(.72+R()*.15),ry*(.72+R()*.15),rz*(.72+R()*.15));g.translate(cx+(R()-.5)*rx*.5,cy+(R()-.5)*ry*.4,cz+(R()-.5)*rz*.5);const uv=g.attributes.uv;for(let v=0;v<uv.count;v++)uv.setXY(v,uv.getX(v)*5,uv.getY(v)*3.5);cb.add(g,new T.Color(tint).multiplyScalar(.85+R()*.3))}};
- if(k=='pine'){tb.cyl('#8f6a4a',.13,.26,14,0,7,0,0,0,0,5);lump(0,13.9,0,3,3.4,3,5,'#d9e2c8')}
+ if(k=='pine'){tb.cyl(TX.ph&&TX.ph.c_bark?'#e4d8cc':'#8f6a4a',.13,.26,14,0,7,0,0,0,0,5);lump(0,13.9,0,3,3.4,3,5,'#d9e2c8')}
  if(k=='birch'){tb.cyl('#efede6',.06,.2,12,0,6,0,0,0,0,5);lump(0,8.6,0,2.3,4.2,2.3,6,'#e7efcf')}
- if(k=='spruce'){tb.cyl('#7a6452',.06,.26,14,0,7,0,0,0,0,5);for(let j=0;j<3;j++){const y=2+j*4.2,r=lerp(3.2,1.1,j/2),g=new T.ConeGeometry(r,5.2,8,1,true);g.translate(0,y+1.6,0);const uv=g.attributes.uv;for(let v=0;v<uv.count;v++)uv.setXY(v,uv.getX(v)*5,uv.getY(v)*2);cb.add(g,'#d4dcc6')}}
- if(k=='lime'){tb.cyl('#6f6154',.14,.23,4.8,0,2.4,0,0,0,0,5);lump(0,6.3,0,2.7,2.9,2.7,6,'#dfe7cb')}
+ if(k=='spruce'){tb.cyl(TX.ph&&TX.ph.c_bark?'#d2c6ba':'#7a6452',.06,.26,14,0,7,0,0,0,0,5);for(let j=0;j<3;j++){const y=2+j*4.2,r=lerp(3.2,1.1,j/2),g=new T.ConeGeometry(r,5.2,8,1,true);g.translate(0,y+1.6,0);const uv=g.attributes.uv;for(let v=0;v<uv.count;v++)uv.setXY(v,uv.getX(v)*5,uv.getY(v)*2);cb.add(g,'#d4dcc6')}}
+ if(k=='lime'){tb.cyl(TX.ph&&TX.ph.c_bark?'#d6cec4':'#6f6154',.14,.23,4.8,0,2.4,0,0,0,0,5);lump(0,6.3,0,2.7,2.9,2.7,6,'#dfe7cb')}
  if(k=='bush'){lump(0,1,0,1.5,.9,1.5,4,'#d9e2c8')}
  const g=mergeGroups([tb.geo(),cb.geo()]);const lm=new T.MeshStandardMaterial({map:d.map,vertexColors:true,alphaTest:.18,side:T.DoubleSide,roughness:.95,envMapIntensity:.4});lm.alphaToCoverage=true;
  const bm=new T.MeshStandardMaterial({map:d.bark,vertexColors:true,roughness:.95});return{ig:g,im:[bm,lm]}}

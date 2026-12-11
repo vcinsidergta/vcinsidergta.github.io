@@ -31,7 +31,15 @@ class Bld{
 // ExtrudeGeometry rotateY(-90): forma (x,y) -> (0,y,x): x ašis tampa z
 const cnv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
 const ctex=(c,srgb=true,rep=true)=>{const t=new T.CanvasTexture(c);if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t};
-const loadT=(k,srgb=true)=>new Promise(r=>{const im=new Image();im.onload=()=>{const t=new T.Texture(im);if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.needsUpdate=true;r(t)};im.onerror=()=>r(new T.Texture());im.src=TEX[k]});
+// tekstūros: įterptos tex.js arba failai tex/*.jpg (nuotraukinės, dangus); nepavykus – null (lieka piešta)
+const texURL=k=>TEX[k]||('tex/'+k+'.jpg'+(window.TEXV?'?'+TEXV:''));
+const loadT=(k,srgb=true,soft)=>new Promise(r=>{const im=new Image();im.decoding='async';im.onload=()=>{const t=new T.Texture(im);if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.needsUpdate=true;r(t)};im.onerror=()=>r(soft?null:new T.Texture());im.src=texURL(k)});
+// dangaus panoramos kraunamos tik kai reikia (trasa ar oras)
+const SKYP={};function skyLoad(k){return SKYP[k]||=loadT(k,true,true).then(t=>{if(!t)return null;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.wrapT=T.ClampToEdgeWrapping;TX[k]=t;return t})}
+// nuotraukinė detalė ant piešto kelio/žvyro/smėlio žemėlapio: d_* tekstūra apie 0.5, dauginama iš 2
+function detailMat(m,tex,rep,amt){if(!tex)return m;m.userData.det=1;const U={tDet:{value:tex},uDR:{value:new T.Vector2(...rep)},uDA:{value:amt}};m.userData.detU=U;
+ m.onBeforeCompile=function(sh){Object.assign(sh.uniforms,U);sh.fragmentShader='uniform sampler2D tDet;uniform vec2 uDR;uniform float uDA;\n'+sh.fragmentShader.replace('#include <color_fragment>','#ifdef USE_MAP\n{vec2 du=vMapUv*uDR;vec3 dt=texture2D(tDet,du).rgb*2.*mix(vec3(1.),texture2D(tDet,du*.193+vec2(.37,.61)).rgb*2.,.45);diffuseColor.rgb*=pow(max(dt,vec3(.02)),vec3(uDA));}\n#endif\n#include <color_fragment>')};
+ m.customProgramCacheKey=()=>'det';m.needsUpdate=true;return m}
 const TX={};
 function normFrom(c,str){const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,H=(x,y)=>d[(((y+h)%h)*w+(x+w)%w)*4];
  return cnv(w,h,g=>{const o=g.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=(H(x-1,y)-H(x+1,y))*str,dy=(H(x,y-1)-H(x,y+1))*str,l=Math.hypot(dx,dy,255),i=(y*w+x)*4;o.data[i]=128+dx/l*127;o.data[i+1]=128-dy/l*127;o.data[i+2]=255/l*127+128;o.data[i+3]=255}g.putImageData(o,0,0)})}
@@ -61,6 +69,7 @@ function makeTex(){
   for(let i=0;i<9000;i++){const x=R(),tr=Math.min(Math.abs(x-.26),Math.abs(x-.74));if(tr<.07&&R()<.75)continue;const v=rr(85,205)|0;g.globalAlpha=.75;g.fillStyle=`rgb(${v},${v*.92|0},${v*.78|0})`;g.beginPath();g.arc(x*w,R()*h,rr(.6,2.6),0,TAU);g.fill()}
   for(let i=0;i<12;i++){const x=(R()>.5?.26:.74)*w+rr(-30,30),y=rr(60,h-60),r=rr(10,24);g.globalAlpha=.4;g.fillStyle='#5c492f';g.beginPath();g.ellipse(x,y,r,r*1.5,0,0,TAU);g.fill();g.globalAlpha=.35;g.fillStyle='#d9c6a0';g.beginPath();g.ellipse(x,y+r*1.2,r*.9,r*.4,0,0,TAU);g.fill()}}));
  TX.road=road(false);TX.roadC=road(true);
+ TX.skyFb=ctex(cnv(8,128,(g,w,h)=>{const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#5d86b8');q.addColorStop(.75,'#b9cde0');q.addColorStop(.85,'#d9e2e6');q.addColorStop(1,'#9aa39a');g.fillStyle=q;g.fillRect(0,0,w,h)}));TX.skyFb.wrapT=T.ClampToEdgeWrapping;// atsarginis dangus, jei panorama nepasikrautų
  TX.pave=ctex(cnv(512,512,(g,w,h)=>{g.fillStyle='#7c7a76';g.fillRect(0,0,w,h);for(let y=0;y<16;y++)for(let x=0;x<8;x++){const v=rr(118,150)|0;g.fillStyle=`rgb(${v},${v-3},${v-9})`;g.fillRect(x*64+(y%2)*32+1.5,y*32+1.5,61,29);if(y%2)g.fillRect(-30.5,y*32+1.5,61,29)}g.globalAlpha=.2;g.drawImage(grainC,0,0,w,h)}));
  // žievė
  TX.bark=ctex(cnv(128,256,(g,w,h)=>{g.fillStyle='#b5aaa0';g.fillRect(0,0,w,h);for(let i=0;i<420;i++){g.globalAlpha=.4;g.fillStyle=R()>.6?'#e8dfd2':'#3a322b';g.fillRect(R()*w,R()*h,rr(2,7),rr(8,46))}}));
@@ -91,4 +100,9 @@ function makeTex(){
   return{map:ctex(c),em:ctex(em),nm:ctex(normFrom(c,1.3),false)}});
  TX.glass=(()=>{let em;const c=cnv(512,512,(g,w,h)=>{em=cnv(512,512,e=>{e.fillStyle='#000';e.fillRect(0,0,w,h);g.fillStyle='#222e38';g.fillRect(0,0,w,h);for(let y=0;y<16;y++)for(let x=0;x<16;x++){const v=rr(50,105);g.fillStyle=`rgb(${v*.75|0},${v|0},${v*1.18|0})`;g.fillRect(x*32+2,y*32+3,28,26);if(R()<.22){g.fillStyle='#ffd38a';g.fillRect(x*32+2,y*32+3,28,26);e.fillStyle='#ffb85e';e.fillRect(x*32+2,y*32+3,28,26)}}})});return{map:ctex(c),em:ctex(em)}})();
 }
+// nuotraukinės tekstūros (Poly Haven, CC0): kelio/žvyro/smėlio detalė, normalės, žolė, miško paklotė, žievė
+async function photoTex(){const L=[['d_asphalt',0],['d_gravel',0],['d_sand',0],['n_asphalt',0],['n_gravel',0],['n_sand',0],['n_grass',0],['n_bark',0],['c_leafy',1],['c_forest',1],['c_bark',1],['c_barkL',1],['c_birch',1],['c_gravel',1]];
+ const r=await Promise.all(L.map(([k,s])=>loadT(k,!!s,true)));const P=TX.ph={};L.forEach(([k],i)=>{if(r[i])P[k]=r[i]});
+ if(P.c_bark){TX.bark=P.c_bark;P.c_bark.repeat.set(1,5);if(P.n_bark)P.n_bark.repeat.set(1,5)}
+ if(P.c_birch){TX.barkB=P.c_birch;P.c_birch.repeat.set(1,4)}if(P.c_barkL)P.c_barkL.repeat.set(1,2.5)}
 const textTex=(txt,w,h,o={})=>ctex(cnv(w,h,g=>{if(o.bg){g.fillStyle=o.bg;g.fillRect(0,0,w,h)}if(o.draw)o.draw(g,w,h);g.fillStyle=o.fg||'#fff';g.textAlign='center';g.textBaseline='middle';const L=[].concat(txt);let fs=o.fs||h*.6/L.length;g.font=`800 ${fs}px "Barlow Condensed",Arial Narrow,Arial,sans-serif`;while(Math.max(...L.map(l=>g.measureText(l).width))>w*.9){fs*=.94;g.font=`800 ${fs}px "Barlow Condensed",Arial Narrow,Arial,sans-serif`}L.forEach((l,i)=>g.fillText(l,w/2,h*(i+.5)/L.length*(o.sp||1)+h*(1-(o.sp||1))/2+(o.dy||0)))}),true,false);

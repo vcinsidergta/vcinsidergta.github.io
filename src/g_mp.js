@@ -7,19 +7,19 @@ function mpLeave(){MP.want=false;MP.on=MP.race=MP.wait=false;MP.peers={};vClear(
 async function mpMsg(o){switch(o.t){
  case'hi':MP.on=true;MP.rtt=1e9;MP.off=o.s-Date.now();{const ping=()=>mpSend({t:'ping',c:Date.now()});ping();setTimeout(ping,300);setTimeout(ping,800);clearInterval(MP.pi);MP.pi=setInterval(ping,15000)}$('#lbMsg').textContent='';if(V.stream)mpSend({t:'mic',on:!V.muted});vUi();break;
  case'pong':{const r=Date.now()-o.c;if(r<MP.rtt+20){MP.rtt=r;MP.off=o.s+r/2-Date.now()}break}
- case'err':MP.want=false;if(o.e=='pin'){PIN='';try{localStorage.removeItem('dpvpin')}catch(e){}askPin('lobby');$('#pinMsg').textContent='Neteisingas PIN. Bandyk dar kartą.'}else if(o.e=='taken'){$('#lbMsg').textContent=RIDERS[G.drv].n+' jau prisijungęs. Grįžk į meniu ir pasirink kitą vairuotoją.'}else $('#lbMsg').textContent='Per daug bandymų. Pabandyk po 10 minučių.';break;
+ case'err':MP.want=false;if(o.e=='pin'){PIN='';try{localStorage.removeItem('dpvpin')}catch(e){}askPin('lobby');$('#pinMsg').textContent='Neteisingas PIN. Bandyk dar kartą.'}else if(o.e=='taken'){$('#lbMsg').textContent=VEH[G.drv]+' jau užimtas kito draugo. Grįžk į meniu ir pasirink kitą motociklą.'}else $('#lbMsg').textContent='Per daug bandymų. Pabandyk po 10 minučių.';break;
  case'lobby':MP.m=o.m.filter(q=>DK.includes(q.id));MP.host=o.host;MP.phase=o.phase;MP.st=SK.includes(o.st)?o.st:'trakai';MP.n=clamp(o.n|0,1,6);vSync();drawLobby();if(MP.wait)mpWaitMsg();break;
  case'prep':G.stage=SK.includes(o.st)?o.st:'trakai';G.n=clamp(o.n|0,1,6);MP.race=true;MP.wait=false;MP.fin={};MP.peers={};while(swapping)await new Promise(r=>setTimeout(r,100));if(world.id!==G.stage){$('#lbMsg').textContent='Kraunama trasa…';await swapStage()}if(MP.race){toDrink();wake()}break;
  case'go':if(!MP.race)break;MP.wait=false;toCount();G.cd=Math.max(.3,(o.at-mpNow())/1000);G.cdN=9;B.x=mpLane(G.drv);$('#tip').hidden=false;break;
  case'p':{if(!MP.race||!DK.includes(o.id)||o.id==G.drv)break;const p=MP.peers[o.id]||(MP.peers[o.id]={b:[],s:10,x:mpLane(o.id),v:0,cd:0});if(p.b.length&&p.b[p.b.length-1].ts>=o.ts)break;p.dl=o.slow?380:130;p.b.push(o);if(p.b.length>24)p.b.shift();break}
  case'hit':if(MP.race&&G.state=='ride'&&B.crash<=0&&B.inv<=0)crash(o.d,clamp(o.pow,5,60));break;
- case'fin':MP.fin[o.id]={t:o.time,c:o.c};if(o.id!=G.drv&&MP.race)toast(RIDERS[o.id].n+' finišavo','ok');mpStand();break;
+ case'fin':MP.fin[o.id]={t:o.time,c:o.c};if(o.id!=G.drv&&MP.race)toast(((MP.m.find(q=>q.id==o.id)||{}).nm||VEH[o.id])+' finišavo','ok');mpStand();break;
  case'gone':if(MP.peers[o.id]){endWreck(bikes[o.id]);delete MP.peers[o.id]}break;
  case'sig':vSig(o.from,o.data);break}}
 const mpLane=id=>({lukas:1.9,eimantas:.2,edgaras:-2,britva:3.5})[id];
 function mpWaitMsg(){const w=MP.m.filter(q=>q.race&&!q.ready).map(q=>RIDERS[q.id].n);$('#dHint').textContent=w.length?'Dar geria: '+w.join(', '):'Tuoj startas!'}
 function mpReady(){if(!MP.on){MP.race=false;toCount();return}MP.wait=true;mpSend({t:'ready'});mpWaitMsg()}
-function drawLobby(){const el=$('#lbM');el.textContent='';for(const k of TK){const q=MP.m.find(x=>x.id==k),d=document.createElement('div');d.className='np';d.setAttribute('aria-pressed',!!q);const s=document.createElement('span');s.textContent=RIDERS[k].n.toUpperCase();d.append(s);el.append(d)}
+function drawLobby(){const el=$('#lbM');el.textContent='';for(const q of MP.m){const d=document.createElement('div');d.className='np';d.setAttribute('aria-pressed',true);const s=document.createElement('span');s.textContent=((q.nm||RDEF[q.id]&&RDEF[q.id].n||'?')+' · '+VEH[q.id]).toUpperCase();d.append(s);el.append(d)}
  const h=MP.host==MP.cid&&MP.on,chip=(e,l,cur,f)=>{e.textContent='';for(const[v,t]of l){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',v==cur);b.onclick=()=>f(v);e.append(b)}};$('#lbS').hidden=$('#lbN').hidden=!h;
  chip($('#lbS'),SK.map(k=>[k,STAGES[k].name]),MP.st,v=>mpSend({t:'cfg',st:v}));chip($('#lbN'),[1,2,3,4,5,6].map(n=>[n,plural(n)]),MP.n,v=>mpSend({t:'cfg',n:v}));
  const hn=MP.m.find(x=>x.cid==MP.host);$('#lbInfo').textContent=!MP.on?'':STAGES[MP.st].name+', '+plural(MP.n)+(h?'':hn?'. Startą duoda '+RIDERS[hn.id].n+'.':'');
@@ -37,7 +37,7 @@ function mpContact(){if(B.crash>0||B.inv>0||B.t<2.5)return;const ext=b=>b?[2.5,9
   if(Math.abs(rel)>9||lat>4.2){mpSend({t:'hit',to:k,d:-side,pow:12+Math.abs(rel)});crash(side,14+Math.abs(rel));return}
   sfx('clank');toast('Bum!','ok');wear(G.drv,.1,0);B.psi+=side*.07;B.x+=side*.22;B.wob=Math.min(1.4,(B.wob||0)+.32)}}
 function mpLead(){let l=null;for(const k in MP.peers){const p=MP.peers[k];if(p.b.length&&(!l||p.s>l.s))l={id:k,s:p.s}}return l}
-function mpStand(){if(!MP.res)return;const r=Object.entries(MP.fin).sort((a,b)=>a[1].t-b[1].t);$('#rVs').textContent=r.map(([k,v],i)=>(i+1)+'. '+RIDERS[k].n+' '+fmt(v.t)).join('   ')+(Object.keys(MP.peers).some(k=>!MP.fin[k])?'   … kiti dar važiuoja':'')}
+function mpStand(){if(!MP.res)return;const r=Object.entries(MP.fin).sort((a,b)=>a[1].t-b[1].t);$('#rVs').textContent=r.map(([k,v],i)=>(i+1)+'. '+(k==G.drv?TN():(MP.m.find(q=>q.id==k)||{}).nm||VEH[k])+' '+fmt(v.t)).join('   ')+(Object.keys(MP.peers).some(k=>!MP.fin[k])?'   … kiti dar važiuoja':'')}
 function mpFinish(t){MP.res=MP.race;$('#rPass').hidden=$('#rCopy').hidden=MP.race;if(!MP.race)return;mpSend({t:'fin',time:Math.round(t*1000)/1000,c:B.crashes});MP.fin[G.drv]={t,c:B.crashes};$('#rNext').textContent='Į kambarį';mpStand()}
 function mpTick(dt){if(!MP.race)return;if(G.state=='ride'||G.state=='count'||G.state=='result'||G.state=='pause'){if(G.state!='result')mpSendPos();mpState(dt)}}
 async function wake(){try{if(navigator.wakeLock&&!MP.wl){MP.wl=await navigator.wakeLock.request('screen');MP.wl.addEventListener('release',()=>MP.wl=null)}}catch(e){}}

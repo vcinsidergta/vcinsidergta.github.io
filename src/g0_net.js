@@ -8,7 +8,7 @@ const rnNum=(v,l)=>Number.isFinite(v)?Math.max(-l,Math.min(l,v)):0;
 function rnTrack(){if(RN.ch&&RN.me)RN.ch.track({...RN.me,R:rnHost()?RN.R:null})}
 function rnPub(){rnTrack();rnLobby()}
 const rnM=c=>c===MP.cid?RN.me:RN.mem.find(q=>q.cid===c),rnRacing=()=>RN.R.list.filter(c=>{const q=rnM(c);return q&&q.fin!==RN.R.rid});
-function rnLobby(){const R=RN.R;mpMsg({t:'lobby',host:RN.host,phase:R.phase,st:R.st,n:R.n,m:RN.mem.map(q=>{const m=rnM(q.cid);return{cid:m.cid,id:m.id,mic:m.mic,ready:m.rd===R.rid,race:R.phase!='lobby'&&R.list.includes(m.cid)&&m.fin!==R.rid}})})}
+function rnLobby(){const R=RN.R;mpMsg({t:'lobby',host:RN.host,phase:R.phase,st:R.st,n:R.n,m:RN.mem.map(q=>{const m=rnM(q.cid);return{cid:m.cid,id:m.id,nm:typeof m.nm=='string'?m.nm.slice(0,16):'',mic:m.mic,ready:m.rd===R.rid,race:R.phase!='lobby'&&R.list.includes(m.cid)&&m.fin!==R.rid}})})}
 function rnCheck(){const R=RN.R;if(!rnHost()||R.phase=='lobby')return;const r=rnRacing();if(!r.length){RN.R={...R,phase:'lobby',list:[]};rnPub();return}
  if(R.phase=='prep'){if(r.every(c=>rnM(c).rd===R.rid))rnGo();else if(!RN.t0)RN.t0=setTimeout(rnGo,75000)}}
 function rnGo(){clearTimeout(RN.t0);RN.t0=0;const R=RN.R;if(!rnHost()||R.phase!='prep')return;const list=rnRacing().filter(c=>rnM(c).rd===R.rid);if(!list.length){RN.R={...R,phase:'lobby',list:[]};rnPub();return}
@@ -48,7 +48,7 @@ function rnClose(){const{ch,cl}=RN;RN.ch=RN.cl=null;clearTimeout(RN.t0);RN.t0=0;
 function rnDown(tok){if(MP.ws!==tok)return;const was=MP.on;rnClose();if(!MP.want)return;$('#lbMsg').textContent=was?'Ryšys nutrūko. Jungiamasi iš naujo…':'Prisijungti nepavyko. Bandoma dar kartą…';if(MP.race){MP.race=false;MP.peers={};if(G.state=='ride')toast('Ryšys nutrūko','bad');if(G.state=='drink'&&MP.wait)toCount()}MP.wait=false;vClear();setTimeout(()=>{if(MP.want&&!MP.ws)mpConnect()},2500)}
 async function mpConnect(){if(MP.ws){drawLobby();return}MP.want=true;const tok=MP.ws={};let room='';
  try{const r=await rpc('jm_room',{pin:PIN});if(MP.ws!==tok)return;if(r.status==401||r.status==429){rnClose();mpMsg({t:'err',e:r.status==401?'pin':'wait'});return}if(!r.ok)throw 0;room=(await r.json()).room;if(MP.ws!==tok)return;
-  const fin=RN.me?RN.me.fin:0;RN.me={cid:MP.cid,id:G.drv,at:Date.now(),mic:!!V.stream&&!V.muted,rd:0,fin:RN.R.rid||fin};
+  const fin=RN.me?RN.me.fin:0;RN.me={cid:MP.cid,id:G.drv,nm:String(TN()).slice(0,16),at:Date.now(),mic:!!V.stream&&!V.muted,rd:0,fin:RN.R.rid||fin};
   const cl=RN.cl=new RTClient(SB.replace(/^http/,'ws')+'/realtime/v1',{vsn:'1.0.0',params:{apikey:SBK}}),ch=RN.ch=cl.channel(room,{config:{broadcast:{self:false,ack:false},presence:{key:MP.cid}}});
   ch.on('presence',{event:'sync'},()=>{if(MP.ws===tok)rnSync()}).on('broadcast',{event:'m'},e=>{if(MP.ws===tok&&MP.on)rnIn(e.payload)}).subscribe(s=>{if(MP.ws!==tok)return;if(s=='SUBSCRIBED')rnTrack();else rnDown(tok)});
  }catch(e){rnDown(tok)}}
